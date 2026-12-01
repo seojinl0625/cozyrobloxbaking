@@ -6,9 +6,9 @@ return table.freeze({
 	EnchantedIcon = "💫",
 	StartingCoins = 30,
 	-- A little something so the very first loaf can be baked right away.
-	StartingIngredients = { Moonflour = 4, Moonpetals = 2 },
+	StartingIngredients = { Flour = 4, Milk = 2 },
 	RemotesFolderName = "BakeryRemotes",
-	DataStoreName = "MoonflourHollow_v1",
+	DataStoreName = "MoonflourHollow_v2", -- v2: ingredients and treats renamed
 	AutosaveSeconds = 60,
 	WishSlots = 3,
 	-- Every player owns one enchanted mixing pot (mix batter here first) and starts

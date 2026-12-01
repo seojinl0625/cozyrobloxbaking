@@ -1,6 +1,6 @@
 --!strict
 -- The storybook folk who leave wish letters at the wishing well.
--- A wish reads: "<amount> <treat> <reason>", e.g. "2 Starberry Tartlets for my royal pond banquet".
+-- A wish reads: "<amount> <treat> <reason>", e.g. "2 Strawberry Tarts for my royal pond banquet".
 
 export type Customer = {
 	id: string,

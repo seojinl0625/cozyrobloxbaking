@@ -7,8 +7,8 @@ folk who live in the wood. See [docs/CONCEPT.md](docs/CONCEPT.md) for the full c
 
 ## Core loop
 
-1. **Peddler's Cart**: buy everyday basics (Moonflour, butter, eggs...) with ✨ glimmer.
-2. **Enchanted Garden**: plant seeds for magical crops (Moonpetals, Starberries, Glowcaps...).
+1. **Peddler's Cart**: buy everyday basics (flour, butter, eggs...) with ✨ glimmer.
+2. **Enchanted Garden**: plant seeds for strawberries, red beans, cocoa, pistachios and matcha.
    They keep growing while you're away.
 3. **Enchanted Mixing Pot**: mix ingredients into batter (the spoon stirs itself).
 4. **Clay Oven**: bake the batter. Sometimes it comes out **Enchanted** 💫 and sells for 3x.

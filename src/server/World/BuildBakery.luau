@@ -25,6 +25,7 @@ local Constants = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild(
 
 local Build = require(script.Parent:WaitForChild("Build"))
 local TreatModels = require(script.Parent:WaitForChild("TreatModels"))
+local Village = require(script.Parent:WaitForChild("Village"))
 
 local part, ball, cylinder, light = Build.part, Build.ball, Build.cylinder, Build.light
 local sparkleEmitter, station, ghost = Build.sparkleEmitter, Build.station, Build.ghost
@@ -38,6 +39,10 @@ local DOOR_HEIGHT = 12
 
 -- Shelf positions along the side walls; the owner's kitchen nook is the middle left one.
 local NOOK_Z = { -12, -1, 10 }
+
+-- Neighborhood layout: cottages 120 studs apart, rows 75 studs either side of the lane.
+local PLOT_SPACING = 120
+local ROW_OFFSET = 75
 
 local BuildBakery = {}
 
@@ -241,35 +246,6 @@ local function buildGarden(bakery: Model, origin: Vector3)
 	station(post, "Garden", "Tend the garden", Palette.Moonglow)
 end
 
-local function buildWishingWell(bakery: Model, base: Vector3)
-	local ring = cylinder(bakery, "WellRing", 3, 7, base + Vector3.new(0, 1.5, 0), Palette.Stone, Enum.Material.Cobblestone)
-	local water = cylinder(bakery, "WellWater", 0.2, 5.6, base + Vector3.new(0, 2.9, 0), Palette.Lavender, Enum.Material.Neon)
-	water.Transparency = 0.2
-	light(water, Palette.Lavender, 12, 1.2)
-	for _, x in { -3, 3 } do
-		part(bakery, "WellPost", Vector3.new(0.6, 6, 0.6), CFrame.new(base + Vector3.new(x, 5, 0)), Palette.Walnut, Enum.Material.Wood)
-	end
-	for _, side in { -1, 1 } do
-		local roof = Instance.new("WedgePart")
-		roof.Name = "WellRoof"
-		roof.Anchored = true
-		roof.Size = Vector3.new(8, 2, 2.6)
-		roof.Color = Palette.Thatch
-		roof.Material = Enum.Material.Grass
-		local cf = CFrame.new(base + Vector3.new(0, 9, side * 1.3))
-		roof.CFrame = if side == 1 then cf * CFrame.Angles(0, math.rad(180), 0) else cf
-		roof.Parent = bakery
-	end
-	-- Wish letters floating above the water.
-	for i = 1, 3 do
-		local angle = i * 2.1
-		local letter = part(bakery, "WishLetter", Vector3.new(0.9, 0.1, 0.6), CFrame.new(base + Vector3.new(math.cos(angle) * 1.4, 4 + i * 0.5, math.sin(angle) * 1.4)) * CFrame.Angles(0.3, angle, 0.2), Palette.Parchment, Enum.Material.SmoothPlastic)
-		letter.CanCollide = false
-	end
-	sparkleEmitter(water, Palette.Lavender, 3)
-	station(ring, "Wishes", "Read wishes", Palette.Lavender)
-end
-
 local function fireflies(bakery: Model)
 	local area = part(bakery, "Fireflies", Vector3.new(140, 10, 140), CFrame.new(0, 7, 20), Palette.Starlight)
 	area.Transparency = 1
@@ -383,7 +359,7 @@ local function fireplace(bakery: Model, halfD: number)
 
 	part(bakery, "BoardFrame", Vector3.new(7.6, 5.2, 0.2), CFrame.new(0, 10, z + 1.4), Palette.Walnut, Enum.Material.Wood)
 	local board = part(bakery, "MenuChalkboard", Vector3.new(7, 4.6, 0.3), CFrame.new(0, 10, z + 1.6), Palette.Chalkboard, Enum.Material.Slate)
-	sign(board, Enum.NormalId.Back, "Enchantments", { "starberry tartlets", "moonflour loaves" }, Palette.Chalk)
+	sign(board, Enum.NormalId.Back, "Today's Bakes", { "strawberry tarts", "country bread" }, Palette.Chalk)
 end
 
 -- Bundles of dried lavender and roses hung upside down from a rafter.
@@ -523,11 +499,6 @@ function BuildBakery.buildCottage(): Model
 
 	-- Floor (the lawn is shared by the whole neighborhood)
 	part(bakery, "Floor", Vector3.new(ROOM_WIDTH, 1, ROOM_DEPTH), CFrame.new(0, -0.4, 0), Palette.Oak, Enum.Material.WoodPlanks)
-	-- Stepping-stone path from the door into the wood.
-	for i = 0, 7 do
-		local stone = cylinder(bakery, "SteppingStone", 0.3, 2.6, Vector3.new(math.sin(i * 0.7) * 1.5, -0.35, halfD + 3 + i * 3.2), Palette.Stone, Enum.Material.Slate)
-		stone.CanCollide = false
-	end
 
 	-- Outside: cream plaster walls and a dark timber frame. Inside: the log cabin.
 	local wallY = WALL_HEIGHT / 2
@@ -606,22 +577,23 @@ function BuildBakery.buildCottage(): Model
 		driedFlowers(bakery, Vector3.new(if i % 2 == 0 then -14 else 14, rafterBottom, z), if i % 2 == 0 then Palette.Lavender else Palette.Rose)
 	end
 
-	-- Outside: the enchanted garden, the wishing well and the edge of the wood.
+	-- Outside: the garden, a front yard down to the lane, toadstools and trees.
+	-- (The wishing well is in the town market now.)
 	buildGarden(bakery, Vector3.new(halfW + 10, 0, halfD - 6))
-	buildWishingWell(bakery, Vector3.new(-16, 0, halfD + 14))
+	Village.frontYard(bakery, halfW, halfD, ROW_OFFSET)
 	toadstool(bakery, Vector3.new(-42, 0, 36), 1.6, Palette.Toadstool)
 	toadstool(bakery, Vector3.new(-42, 0, 8), 1.1, Palette.RoseDeep)
 	toadstool(bakery, Vector3.new(14, 0, 46), 1.3, Palette.Toadstool)
 	toadstool(bakery, Vector3.new(-36, 0, -38), 2, Palette.Toadstool)
 	toadstool(bakery, Vector3.new(40, 0, -34), 1.4, Palette.RoseDeep)
 	glowcaps(bakery, Vector3.new(-22, 0, 32), Palette.Lavender)
-	glowcaps(bakery, Vector3.new(8, 0, 34), Color3.fromRGB(150, 255, 200))
+	glowcaps(bakery, Vector3.new(16, 0, 38), Color3.fromRGB(150, 255, 200))
 	glowcaps(bakery, Vector3.new(-38, 0, 18), Palette.Moonglow)
 	glowcaps(bakery, Vector3.new(30, 0, 40), Palette.Lavender)
 	bush(bakery, Vector3.new(-halfW - 4, 0, halfD - 4), Palette.Rose)
 	bush(bakery, Vector3.new(-halfW - 4, 0, -6), Palette.Lavender)
 	bush(bakery, Vector3.new(halfW + 4, 0, -12), Palette.Moonglow)
-	bush(bakery, Vector3.new(-9, 0, halfD + 4), Palette.Rose)
+	bush(bakery, Vector3.new(-12, 0, halfD + 4), Palette.Rose)
 	fireflies(bakery)
 
 	-- Players appear on the welcome rug inside the cabin, facing the shop counter.
@@ -642,8 +614,6 @@ end
 
 -- Plot origins: two rows of cottages facing each other across a village green, front
 -- doors towards the middle. Matches Constants.PlotCount (keep Max Players the same).
-local PLOT_SPACING = 120
-local ROW_OFFSET = 75
 
 local function plotCFrames(count: number): { CFrame }
 	local perRow = math.ceil(count / 2)
@@ -661,35 +631,66 @@ local function plotCFrames(count: number): { CFrame }
 	return result
 end
 
--- Copies the cottage onto every plot and lays the lawn, the village green and lamps.
--- Returns the plot models in order (Plot1, Plot2...).
+-- Copies the cottage onto every plot and lays the lawn, the lane down the village
+-- green (lamps, bunting, flower beds, trees, benches) and the town market at the east
+-- end of the lane, where the wishing well is. Returns the plot models (Plot1, Plot2...).
 function BuildBakery.buildNeighborhood(template: Model, count: number): { Model }
 	local neighborhood = Instance.new("Folder")
 	neighborhood.Name = "Neighborhood"
 
 	local perRow = math.ceil(count / 2)
-	local width = perRow * PLOT_SPACING + 120
+	local laneStart = -(perRow / 2) * PLOT_SPACING - 20
+	local laneEnd = (perRow / 2) * PLOT_SPACING + 30
+	local market = Vector3.new(laneEnd + 40, 0, 0)
+	local west, east = laneStart - 40, market.X + 70
 	local depth = ROW_OFFSET * 2 + 200
-	part(neighborhood, "Lawn", Vector3.new(width, 1, depth), CFrame.new(0, -1, 0), Palette.Moss, Enum.Material.Grass)
+	part(neighborhood, "Lawn", Vector3.new(east - west, 1, depth), CFrame.new((west + east) / 2, -1, 0), Palette.Moss, Enum.Material.Grass)
 
-	-- A cobbled lane down the middle of the green, with lamp posts.
-	part(neighborhood, "Lane", Vector3.new(width - 60, 0.2, 10), CFrame.new(0, -0.45, 0), Palette.Stone, Enum.Material.Cobblestone).CanCollide = false
-	local x = -(width - 80) / 2
-	while x <= (width - 80) / 2 do
+	-- The lane: cobbles down the middle of the green, out to the market.
+	local laneLength = market.X - 36 - laneStart
+	part(neighborhood, "Lane", Vector3.new(laneLength, 0.2, 10), CFrame.new(laneStart + laneLength / 2, -0.45, 0), Palette.Stone, Enum.Material.Cobblestone).CanCollide = false
+	local x = laneStart + 10
+	local previous: { Vector3 }? = nil
+	local i = 0
+	while x <= laneEnd do
+		i += 1
+		local lamps = {}
 		for _, z in { -7, 7 } do
-			cylinder(neighborhood, "LampPost", 9, 0.5, Vector3.new(x, 4.5, z), Palette.Walnut, Enum.Material.Wood)
-			local lamp = part(neighborhood, "Lamp", Vector3.new(1.2, 1.4, 1.2), CFrame.new(x, 9.6, z), Palette.Bulb, Enum.Material.Neon)
-			lamp.Transparency = 0.1
-			light(lamp, Palette.Bulb, 18, 1)
+			local base = Vector3.new(x, 0, z)
+			Village.lampPost(neighborhood, base)
+			table.insert(lamps, base + Vector3.new(0, 9, 0))
+		end
+		-- Bunting across the lane, and along it from the last pair of lamps.
+		Village.bunting(neighborhood, lamps[1], lamps[2], 1.2)
+		if previous then
+			Village.bunting(neighborhood, previous[1], lamps[1], 2)
+			Village.bunting(neighborhood, previous[2], lamps[2], 2)
+		end
+		previous = lamps
+		-- Flower beds on the green between the lane and the front fences.
+		for _, z in { -11, 11 } do
+			Village.flowerPatch(neighborhood, Vector3.new(x + 20, 0, z), 10, 3, i)
 		end
 		x += 40
 	end
+	-- Trees and benches on the green between cottages.
+	for column = 0, perRow do
+		local gapX = (column - perRow / 2) * PLOT_SPACING
+		for _, z in { -30, 30 } do
+			Village.tree(neighborhood, Vector3.new(gapX, 0, z), 1.1, column % 2 == 0)
+		end
+		Village.bench(neighborhood, CFrame.new(gapX, 0, -11) * CFrame.Angles(0, math.pi, 0))
+		Village.bench(neighborhood, CFrame.new(gapX, 0, 11))
+	end
+	Village.signpost(neighborhood, Vector3.new(laneStart + 4, 0, 9), Vector3.new(1, 0, 0), "Town Market")
+	Village.signpost(neighborhood, Vector3.new(laneEnd - 6, 0, -9), Vector3.new(1, 0, 0), "Town Market")
+	Village.market(neighborhood, market, Vector3.new(-1, 0, 0))
 
 	local plots = {}
-	for i, cframe in plotCFrames(count) do
+	for index, cframe in plotCFrames(count) do
 		local plot = template:Clone()
-		plot.Name = ("Plot%d"):format(i)
-		plot:SetAttribute("Plot", i)
+		plot.Name = ("Plot%d"):format(index)
+		plot:SetAttribute("Plot", index)
 		plot:PivotTo(cframe)
 		plot.Parent = neighborhood
 		table.insert(plots, plot)

@@ -1,7 +1,8 @@
 --!strict
 -- Little 3D models of every treat, in a smooth, matte, slightly chunky Roblox style:
--- rounded discs, soft domes, crisp icing, sprinkles and chips. Real-looking bakes first,
--- with one small fairy-tale touch each (a star, a dewdrop, a toadstool cap).
+-- rounded discs, soft domes, crisp icing, sprinkles and chips, so each bake is
+-- recognisable at a glance (country bread, strawberry tart, melonpan, mochi, conchas,
+-- macarons, baklava, matcha shortcake).
 --
 -- TreatModels.build(recipeId, parent, cframe, scale) returns a Model whose base sits at
 -- `cframe` (bottom centre). At scale 1 a treat is about 2 studs across.
@@ -88,22 +89,12 @@ local function sprinkles(c: Ctx, y: number, radius: number, count: number)
 	end
 end
 
-local function star(c: Ctx, x: number, y: number, z: number, size: number)
-	local centre = blob(c, "Star", x, y, z, Vector3.new(size * 0.5, size * 0.5, size * 0.25), Palette.Starlight)
-	centre.Material = Enum.Material.Neon
-	for i = 0, 4 do
-		local angle = math.rad(90 + i * 72)
-		local point = stick(c, "StarPoint", x + math.cos(angle) * size * 0.32, y + math.sin(angle) * size * 0.32, z, size * 0.42, size * 0.16, Palette.Starlight, CFrame.Angles(0, 0, angle))
-		point.Material = Enum.Material.Neon
-	end
-end
-
 -- Treats ----------------------------------------------------------------------------
 
 local builders: { [string]: (Ctx) -> () } = {}
 
--- A plump, golden bloomer loaf with three slashes and a dusting of moon-white flour.
-function builders.MoonflourLoaf(c)
+-- A plump golden country loaf with three slashes and a dusting of flour.
+function builders.CountryBread(c)
 	blob(c, "LoafBase", 0, 0.42, 0, Vector3.new(2.2, 0.9, 1.35), Palette.GoldenCrust)
 	blob(c, "Loaf", 0, 0.62, 0, Vector3.new(2.1, 1.05, 1.25), Palette.GoldenCrust)
 	for i = -1, 1 do
@@ -113,107 +104,151 @@ function builders.MoonflourLoaf(c)
 	blob(c, "Flour", -0.2, 1.15, -0.25, Vector3.new(0.4, 0.06, 0.35), Palette.Frosting)
 end
 
--- A golden tart shell, pink custard, glossy starberries and a tiny gold star.
-function builders.StarberryTartlet(c)
+-- A fluted tart shell, vanilla cream, glossy strawberry halves and a mint leaf.
+function builders.StrawberryTart(c)
 	puck(c, "TartShell", 0, 0, 0, 0.55, 1.9, Palette.Dough, 0.25)
-	disc(c, "TartRim", 0, 0.4, 0, 0.12, 1.9, Palette.GoldenCrust)
-	disc(c, "Custard", 0, 0.45, 0, 0.1, 1.55, Palette.PinkIcing)
-	for i = 1, 6 do
-		local angle = i * math.pi / 3
-		blob(c, "Starberry", math.cos(angle) * 0.5, 0.68, math.sin(angle) * 0.5, Vector3.new(0.38, 0.42, 0.38), Palette.Berry)
-		blob(c, "BerryLeaf", math.cos(angle) * 0.5, 0.88, math.sin(angle) * 0.5, Vector3.new(0.2, 0.06, 0.2), Palette.Leaf)
+	for i = 1, 16 do
+		local angle = i * math.pi / 8
+		blob(c, "Flute", math.cos(angle) * 0.92, 0.32, math.sin(angle) * 0.92, Vector3.new(0.28, 0.5, 0.28), Palette.GoldenCrust)
 	end
-	star(c, 0, 0.85, 0, 0.45)
+	disc(c, "Cream", 0, 0.45, 0, 0.1, 1.6, Palette.Frosting)
+	for i = 1, 7 do
+		local angle = i * math.pi * 2 / 7
+		local berry = blob(c, "Strawberry", math.cos(angle) * 0.52, 0.68, math.sin(angle) * 0.52, Vector3.new(0.42, 0.36, 0.48), Palette.Berry, CFrame.Angles(0, -angle, math.rad(-25)))
+		berry.Reflectance = 0.06
+	end
+	local middle = blob(c, "Strawberry", 0, 0.75, 0, Vector3.new(0.5, 0.45, 0.5), Palette.Berry)
+	middle.Reflectance = 0.06
+	blob(c, "MintLeaf", 0.12, 1, 0, Vector3.new(0.3, 0.05, 0.16), Palette.Leaf, CFrame.Angles(0, 0.4, math.rad(-15)))
 end
 
--- Three soft honey buns glazed in amber, each with a clear dewdrop on top.
-function builders.DewdropBuns(c)
-	for i = 0, 2 do
-		local angle = i * math.pi * 2 / 3
-		local x, z = math.cos(angle) * 0.5, math.sin(angle) * 0.5
-		blob(c, "Bun", x, 0.38, z, Vector3.new(1, 0.78, 1), Palette.GoldenCrust)
-		local glaze = blob(c, "HoneyGlaze", x, 0.55, z, Vector3.new(0.86, 0.5, 0.86), Palette.HoneyGlaze)
-		glaze.Reflectance = 0.08
-		local drop = blob(c, "Dewdrop", x, 0.86, z, Vector3.new(0.22, 0.26, 0.22), Color3.fromRGB(190, 230, 255))
-		drop.Material = Enum.Material.Glass
-		drop.Transparency = 0.25
+-- Melonpan: a round bun under a crackly cookie crust scored in a diamond grid.
+function builders.Melonpan(c)
+	local crust = Color3.fromRGB(236, 214, 140)
+	blob(c, "Bun", 0, 0.42, 0, Vector3.new(1.9, 0.95, 1.9), Palette.Dough)
+	blob(c, "CookieCrust", 0, 0.58, 0, Vector3.new(1.85, 0.85, 1.85), crust)
+	for _, direction in { 1, -1 } do
+		for i = -2, 2 do
+			stick(c, "Grid", i * 0.32, 0.99 - math.abs(i) * 0.06, 0, 1.4 - math.abs(i) * 0.35, 0.07, Palette.GoldenCrust, CFrame.Angles(0, math.rad(45 * direction), 0))
+		end
+	end
+	for i = 1, 8 do
+		local angle = i * 2.399
+		local r = 0.6 * math.sqrt(i / 8)
+		blob(c, "SugarCrystal", math.cos(angle) * r, 1.0 - r * 0.15, math.sin(angle) * r, Vector3.new(0.1, 0.06, 0.1), Palette.Frosting)
 	end
 end
 
--- Pastel macarons: smooth domed shells, a ruffled "foot" and a thick cream filling.
-local function macaron(c: Ctx, x: number, y: number, z: number, color: Color3, rotation: CFrame?)
+-- Mochi: three soft rice cakes (pink, white, matcha) on a little wooden board,
+-- one cut open to show the red bean inside.
+function builders.RedBeanMochi(c)
+	local board = Instance.new("Part")
+	board.Name = "Board"
+	board.Size = Vector3.new(2.2, 0.16, 1.3) * c.s
+	board.CFrame = c.at * CFrame.new(0, 0.08 * c.s, 0)
+	board.Color = Palette.Oak
+	finish(board)
+	board.Material = Enum.Material.Wood
+	board.Parent = c.model
+	local colors = { Palette.PinkIcing, Palette.Frosting, Palette.Mint }
+	for i, color in colors do
+		local x = (i - 2) * 0.68
+		blob(c, "Mochi", x, 0.44, 0, Vector3.new(0.66, 0.56, 0.66), color)
+		blob(c, "Dust", x, 0.68, 0, Vector3.new(0.3, 0.05, 0.3), Palette.Frosting)
+	end
+	-- The middle one is bitten open: a dark red bean filling peeks out.
+	blob(c, "Anko", 0, 0.46, -0.24, Vector3.new(0.36, 0.3, 0.2), Color3.fromRGB(110, 40, 44))
+	blob(c, "CherryBlossom", 0.68, 0.74, 0, Vector3.new(0.18, 0.06, 0.18), Palette.Rose)
+end
+
+-- Conchas: domed sweet buns with a seashell pattern of vanilla or chocolate sugar paste.
+local function concha(c: Ctx, x: number, z: number, topping: Color3)
+	blob(c, "Bun", x, 0.32, z, Vector3.new(1.1, 0.7, 1.1), Palette.GoldenCrust)
+	blob(c, "Topping", x, 0.46, z, Vector3.new(1.0, 0.58, 1.0), topping)
+	for i = -2, 2 do
+		local angle = math.rad(i * 26)
+		stick(c, "Shell", x + math.sin(angle) * 0.22, 0.72, z + math.cos(angle) * 0.22 - 0.1, 0.62, 0.05, Palette.GoldenCrust, CFrame.Angles(0, math.rad(90) - angle, 0))
+	end
+end
+
+function builders.Conchas(c)
+	concha(c, -0.55, 0.15, Palette.PinkIcing:Lerp(Palette.Frosting, 0.5))
+	concha(c, 0.55, 0.15, Palette.Chocolate)
+	concha(c, 0, -0.5, Palette.Frosting)
+end
+
+-- Macarons: smooth domed shells, a ruffled "foot" and a thick filling.
+local function macaron(c: Ctx, x: number, y: number, z: number, color: Color3, filling: Color3, rotation: CFrame?)
 	local base = c.at * CFrame.new(x * c.s, y * c.s, z * c.s) * (rotation or CFrame.identity)
 	local inner: Ctx = { model = c.model, at = base, s = c.s }
 	puck(inner, "ShellBottom", 0, 0, 0, 0.2, 1.05, color, 0.06)
 	disc(inner, "Foot", 0, 0.16, 0, 0.07, 1.1, color:Lerp(Palette.Frosting, 0.25))
-	disc(inner, "Filling", 0, 0.22, 0, 0.14, 0.98, Palette.Frosting)
+	disc(inner, "Filling", 0, 0.22, 0, 0.14, 0.98, filling)
 	disc(inner, "Foot", 0, 0.36, 0, 0.07, 1.1, color:Lerp(Palette.Frosting, 0.25))
 	puck(inner, "ShellTop", 0, 0.42, 0, 0.18, 1.05, color, 0.24)
 end
 
-function builders.RosebriarMacarons(c)
-	macaron(c, -0.45, 0, 0.1, Palette.PinkIcing)
-	macaron(c, -0.45, 0.66, 0.1, Palette.Lavender)
-	macaron(c, 0.62, 0.32, -0.05, Palette.Mint, CFrame.Angles(0, 0, math.rad(-62)))
-	blob(c, "RosePetal", 0.3, 0.06, 0.55, Vector3.new(0.35, 0.05, 0.25), Palette.RoseDeep, CFrame.Angles(0, 0.6, 0))
+function builders.Macarons(c)
+	local pistachio = Color3.fromRGB(190, 214, 150)
+	macaron(c, -0.45, 0, 0.1, Palette.PinkIcing, Palette.Frosting)
+	macaron(c, -0.45, 0.66, 0.1, pistachio, Palette.Frosting)
+	macaron(c, 0.62, 0.32, -0.05, Palette.Lavender, Palette.Berry, CFrame.Angles(0, 0, math.rad(-62)))
 end
 
--- A buttery tart topped with a red toadstool cap of strawberry glaze and cream spots.
-function builders.ToadstoolTart(c)
-	puck(c, "TartShell", 0, 0, 0, 0.5, 1.9, Palette.Dough, 0.22)
-	disc(c, "Cream", 0, 0.42, 0, 0.1, 1.6, Palette.Frosting)
-	blob(c, "Stem", 0, 0.7, 0, Vector3.new(0.55, 0.6, 0.55), Palette.Frosting)
-	blob(c, "Cap", 0, 0.98, 0, Vector3.new(1.35, 0.75, 1.35), Palette.Toadstool)
-	for i = 1, 5 do
-		local angle = i * 1.26
-		blob(c, "Spot", math.cos(angle) * 0.38, 1.22, math.sin(angle) * 0.38, Vector3.new(0.2, 0.08, 0.2), Palette.Frosting)
+-- Baklava: golden diamonds of flaky layered pastry, honey glaze and crushed pistachio.
+function builders.Baklava(c)
+	local tray = Instance.new("Part")
+	tray.Name = "Plate"
+	tray.Shape = Enum.PartType.Cylinder
+	tray.Size = Vector3.new(0.1, 2.1, 2.1) * c.s
+	tray.CFrame = c.at * CFrame.new(0, 0.05 * c.s, 0) * CFrame.Angles(0, 0, math.rad(90))
+	tray.Color = Palette.Gilt
+	finish(tray)
+	tray.Parent = c.model
+	local pistachio = Color3.fromRGB(150, 184, 96)
+	for _, spot in { { -0.56, -0.32 }, { 0, -0.32 }, { 0.56, -0.32 }, { -0.28, 0.32 }, { 0.28, 0.32 } } do
+		local x, z = spot[1], spot[2]
+		local diamond = CFrame.Angles(0, math.rad(45), 0)
+		for layer = 0, 3 do
+			local slab = Instance.new("Part")
+			slab.Name = "Layer"
+			slab.Size = Vector3.new(0.5, 0.08, 0.5) * c.s
+			slab.CFrame = c.at * CFrame.new(x * c.s, (0.14 + layer * 0.09) * c.s, z * c.s) * diamond
+			slab.Color = if layer % 2 == 0 then Palette.GoldenCrust else Palette.Dough
+			finish(slab)
+			slab.Parent = c.model
+		end
+		local glaze = Instance.new("Part")
+		glaze.Name = "HoneyGlaze"
+		glaze.Size = Vector3.new(0.5, 0.05, 0.5) * c.s
+		glaze.CFrame = c.at * CFrame.new(x * c.s, 0.5 * c.s, z * c.s) * diamond
+		glaze.Color = Palette.HoneyGlaze
+		glaze.Reflectance = 0.1
+		finish(glaze)
+		glaze.Parent = c.model
+		blob(c, "Pistachio", x, 0.55, z, Vector3.new(0.2, 0.07, 0.2), pistachio)
 	end
-	blob(c, "Spot", 0, 1.34, 0, Vector3.new(0.22, 0.08, 0.22), Palette.Frosting)
 end
 
--- Piped meringue kisses, minty white, with a pale green drizzle.
-local function kiss(c: Ctx, x: number, z: number, scale: number)
-	blob(c, "Meringue", x, 0.2 * scale, z, Vector3.new(0.9, 0.42, 0.9) * scale, Palette.Frosting)
-	blob(c, "Meringue", x, 0.45 * scale, z, Vector3.new(0.65, 0.4, 0.65) * scale, Palette.Frosting)
-	blob(c, "Meringue", x, 0.66 * scale, z, Vector3.new(0.4, 0.36, 0.4) * scale, Palette.Frosting)
-	blob(c, "Tip", x, 0.84 * scale, z, Vector3.new(0.16, 0.24, 0.16) * scale, Palette.Frosting)
-	stick(c, "Drizzle", x, 0.5 * scale, z, 0.66 * scale, 0.06, Palette.Mint, CFrame.Angles(0, 0.8, 0.3))
-end
-
-function builders.FrostmintMeringue(c)
-	kiss(c, -0.45, 0.3, 1)
-	kiss(c, 0.5, 0.25, 0.9)
-	kiss(c, 0, -0.45, 1.1)
-end
-
--- Two sponge layers with buttercream, drips of honey icing and a golden apple on top.
-function builders.GoldenAppleCake(c)
-	disc(c, "Sponge", 0, 0, 0, 0.5, 1.9, Palette.Dough)
+-- Matcha shortcake: matcha sponge, whipped cream, a ring of strawberries on top.
+function builders.MatchaShortcake(c)
+	local sponge = Color3.fromRGB(170, 196, 120)
+	disc(c, "Sponge", 0, 0, 0, 0.5, 1.9, sponge)
 	disc(c, "CreamLayer", 0, 0.5, 0, 0.12, 1.92, Palette.Frosting)
-	disc(c, "Sponge", 0, 0.62, 0, 0.45, 1.9, Palette.Dough)
-	puck(c, "Icing", 0, 1.05, 0, 0.18, 1.94, Palette.Frosting, 0.12)
 	for i = 1, 10 do
 		local angle = i * math.pi / 5
-		local length = 0.25 + (i % 3) * 0.12
-		stick(c, "Drip", math.cos(angle) * 0.96, 1.1 - length / 2, math.sin(angle) * 0.96, length, 0.14, Palette.HoneyGlaze, CFrame.Angles(0, -angle, math.rad(90)))
+		blob(c, "BerrySlice", math.cos(angle) * 0.93, 0.56, math.sin(angle) * 0.93, Vector3.new(0.22, 0.1, 0.22), Palette.Berry)
 	end
-	local apple = blob(c, "GoldenApple", 0, 1.52, 0, Vector3.new(0.75, 0.68, 0.75), Palette.Gilt)
-	apple.Reflectance = 0.1
-	stick(c, "AppleStem", 0, 1.9, 0, 0.22, 0.06, Palette.CrustDark, CFrame.Angles(0, 0, math.rad(80)))
-	blob(c, "AppleLeaf", 0.14, 1.92, 0, Vector3.new(0.26, 0.05, 0.14), Palette.Leaf, CFrame.Angles(0, 0, math.rad(-20)))
-end
-
--- A two-tier lavender wish cake with a gilt ribbon, pearls and a glowing star.
-function builders.WishingStarCake(c)
-	puck(c, "TierBottom", 0, 0, 0, 0.75, 2, Palette.Lavender, 0.12)
-	disc(c, "Ribbon", 0, 0.15, 0, 0.12, 2.03, Palette.Gilt)
-	puck(c, "TierTop", 0, 0.75, 0, 0.6, 1.3, Palette.Frosting, 0.12)
-	disc(c, "Ribbon", 0, 0.85, 0, 0.1, 1.33, Palette.Gilt)
-	for i = 1, 12 do
-		local angle = i * math.pi / 6
-		blob(c, "Pearl", math.cos(angle) * 0.95, 0.76, math.sin(angle) * 0.95, Vector3.new(0.14, 0.14, 0.14), Palette.Frosting)
+	disc(c, "Sponge", 0, 0.62, 0, 0.45, 1.9, sponge)
+	puck(c, "Cream", 0, 1.05, 0, 0.18, 1.94, Palette.Frosting, 0.12)
+	for i = 1, 8 do
+		local angle = i * math.pi / 4
+		local x, z = math.cos(angle) * 0.68, math.sin(angle) * 0.68
+		blob(c, "CreamSwirl", x, 1.3, z, Vector3.new(0.3, 0.26, 0.3), Palette.Frosting)
+		blob(c, "Strawberry", x, 1.52, z, Vector3.new(0.3, 0.36, 0.3), Palette.Berry)
 	end
-	star(c, 0, 1.75, 0, 0.6)
+	local dust = blob(c, "MatchaDust", 0, 1.24, 0, Vector3.new(0.9, 0.05, 0.9), sponge)
+	dust.Material = Enum.Material.Sand
 end
 
 -- Cookies from the inspiration tray ------------------------------------------------------
