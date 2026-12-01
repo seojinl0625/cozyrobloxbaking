@@ -23,6 +23,11 @@ local Palette = {
 	Thatch = Color3.fromRGB(198, 164, 104),
 	Crust = Color3.fromRGB(204, 140, 80),
 	Soil = Color3.fromRGB(96, 70, 52),
+	Honey = Color3.fromRGB(186, 132, 82), -- cabin logs, warm and golden
+	LogDark = Color3.fromRGB(150, 102, 64), -- alternate log courses, rafters
+	Clay = Color3.fromRGB(196, 116, 82), -- clay ovens
+	ClayLight = Color3.fromRGB(222, 156, 118),
+	Ember = Color3.fromRGB(255, 150, 80), -- fire inside the ovens
 
 	-- Flowers, berries and toadstools
 	Rose = Color3.fromRGB(234, 172, 182),
@@ -45,6 +50,7 @@ local Palette = {
 
 	-- Light
 	Bulb = Color3.fromRGB(255, 204, 140),
+	FairyWarm = Color3.fromRGB(255, 222, 170), -- most fairy-light bulbs
 }
 
 return table.freeze(Palette)

@@ -14,9 +14,9 @@ export type Upgrade = {
 local list: { Upgrade } = {
 	{
 		id = "Ovens",
-		name = "Another Hearth Oven",
+		name = "Another Clay Oven",
 		icon = "🔥",
-		description = "Bake one more batch at the same time.",
+		description = "A second (third, fourth...) clay oven: bake more batches at once.",
 		baseCost = 80,
 		growth = 2.5,
 		maxLevel = 5,
@@ -85,7 +85,7 @@ end
 local Upgrades = {
 	List = list,
 	ById = byId,
-	StartingOvens = 1,
+	StartingOvens = 1, -- every player starts with one clay oven (and one enchanted mixing pot)
 	StartingGardenBeds = 2,
 	BaseEnchantChance = 0.05,
 	EnchantChancePerLevel = 0.04,

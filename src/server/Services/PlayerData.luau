@@ -21,6 +21,12 @@ export type Plot = {
 	readyAt: number, -- os.time() when it can be harvested; keeps growing while offline
 }
 
+-- The enchanted mixing pot holds one batch of batter at a time. Empty when recipeId is nil.
+export type Pot = {
+	recipeId: string?,
+	readyAt: number?, -- os.time() when the batter is mixed
+}
+
 export type Wish = {
 	customerId: string,
 	recipeId: string,
@@ -36,7 +42,8 @@ export type Data = {
 	enchanted: { [string]: number }, -- Enchanted treats, sell for more
 	upgrades: { [string]: number },
 	recipes: { [string]: boolean },
-	ovens: { [string]: Oven }, -- keyed by slot number as a string ("1", "2"...)
+	pot: Pot,
+	ovens: { [string]: Oven }, -- clay ovens, keyed by slot number as a string ("1", "2"...)
 	garden: { [string]: Plot }, -- keyed by bed number as a string
 	wishes: { Wish },
 	stats: { baked: number, sold: number, earned: number, wishes: number, enchanted: number },
@@ -67,6 +74,7 @@ local function defaultData(): Data
 		enchanted = {},
 		upgrades = {},
 		recipes = { [Recipes.StarterId] = true },
+		pot = {},
 		ovens = {},
 		garden = {},
 		wishes = {},

@@ -1,5 +1,6 @@
 --!strict
--- The core loop: buy basics + grow magic crops -> bake in hearth ovens -> collect
+-- The core loop: buy basics + grow magic crops -> mix batter in the enchanted pot ->
+-- bake it in a clay oven -> collect
 -- (sometimes Enchanted!) -> grant wishes or sell -> learn recipes and upgrade.
 -- Every client request lands in Bakery.handle and is validated here.
 
@@ -45,7 +46,7 @@ function actions.Sync(_player, _data)
 end
 
 function actions.BuyIngredient(_player, data, ingredientId, amount)
-	local ingredient = type(ingredientId) == "string" and Ingredients.ById[ingredientId]
+	local ingredient = if type(ingredientId) == "string" then Ingredients.ById[ingredientId] else nil
 	if not ingredient or ingredient.source ~= "Pantry" then
 		return false, "The peddler doesn't sell that"
 	end
@@ -62,20 +63,20 @@ function actions.BuyIngredient(_player, data, ingredientId, amount)
 	return true, nil
 end
 
-function actions.StartBake(_player, data, recipeId, slot)
-	local recipe = type(recipeId) == "string" and Recipes.ById[recipeId]
+-- Step 1 at the enchanted mixing pot: the ingredients go in and the spoon stirs itself.
+function actions.StartMix(_player, data, recipeId)
+	local recipe = if type(recipeId) == "string" then Recipes.ById[recipeId] else nil
 	if not recipe then
 		return false, "Unknown recipe"
 	end
 	if not data.recipes[recipe.id] then
 		return false, "You haven't learned that recipe yet"
 	end
-	if not isWholeNumber(slot, 1, Upgrades.ovenCount(data.upgrades)) then
-		return false, "No such hearth"
-	end
-	local key = tostring(slot)
-	if data.ovens[key] then
-		return false, "That hearth is busy"
+	if data.pot.recipeId then
+		if os.time() >= (data.pot.readyAt or 0) then
+			return false, "Pour the batter into an oven first"
+		end
+		return false, "The pot is still stirring"
 	end
 	for ingredientId, needed in recipe.ingredients do
 		if count(data.ingredients, ingredientId) < needed then
@@ -85,6 +86,41 @@ function actions.StartBake(_player, data, recipeId, slot)
 	for ingredientId, needed in recipe.ingredients do
 		add(data.ingredients, ingredientId, -needed)
 	end
+	data.pot = { recipeId = recipe.id, readyAt = os.time() + Constants.MixSeconds }
+	return true, ("The spoon starts stirring %s batter all by itself..."):format(recipe.name)
+end
+
+-- Step 2 at a clay oven: the finished batter from the pot goes in to bake.
+-- Slot is optional; without it the first free oven is used.
+function actions.StartBake(_player, data, slot)
+	local recipeId = data.pot.recipeId
+	local recipe = if recipeId then Recipes.ById[recipeId] else nil
+	if not recipe then
+		return false, "Mix some batter in the enchanted pot first"
+	end
+	if os.time() < (data.pot.readyAt or 0) then
+		return false, "The batter is still mixing"
+	end
+	local ovenCount = Upgrades.ovenCount(data.upgrades)
+	if slot == nil then
+		for i = 1, ovenCount do
+			if not data.ovens[tostring(i)] then
+				slot = i
+				break
+			end
+		end
+		if slot == nil then
+			return false, "Every oven is busy"
+		end
+	end
+	if not isWholeNumber(slot, 1, ovenCount) then
+		return false, "No such oven"
+	end
+	local key = tostring(slot)
+	if data.ovens[key] then
+		return false, "That oven is busy"
+	end
+	data.pot = {}
 	data.ovens[key] = {
 		recipeId = recipe.id,
 		readyAt = os.time() + Upgrades.bakeSeconds(recipe.bakeSeconds, data.upgrades),
@@ -94,12 +130,12 @@ end
 
 function actions.Collect(_player, data, slot)
 	if not isWholeNumber(slot, 1, Upgrades.ovenCount(data.upgrades)) then
-		return false, "No such hearth"
+		return false, "No such oven"
 	end
 	local key = tostring(slot)
 	local oven = data.ovens[key]
 	if not oven then
-		return false, "That hearth is empty"
+		return false, "That oven is empty"
 	end
 	if os.time() < oven.readyAt then
 		return false, "Still baking"
@@ -134,7 +170,7 @@ function actions.CollectAll(player, data)
 end
 
 function actions.PlantSeed(_player, data, cropId, bed)
-	local crop = type(cropId) == "string" and Ingredients.ById[cropId]
+	local crop = if type(cropId) == "string" then Ingredients.ById[cropId] else nil
 	if not crop or crop.source ~= "Garden" then
 		return false, "That won't grow here"
 	end
@@ -252,7 +288,7 @@ function actions.BuyUpgrade(_player, data, upgradeId)
 end
 
 function actions.LearnRecipe(_player, data, recipeId)
-	local recipe = type(recipeId) == "string" and Recipes.ById[recipeId]
+	local recipe = if type(recipeId) == "string" then Recipes.ById[recipeId] else nil
 	if not recipe then
 		return false, "Unknown recipe"
 	end
@@ -283,7 +319,7 @@ function Bakery.handle(player: Player, action: any, a: any, b: any): (boolean, s
 	if not data then
 		return false, "Your cottage is still loading"
 	end
-	local handler = type(action) == "string" and actions[action]
+	local handler = if type(action) == "string" then actions[action] else nil
 	if not handler then
 		return false, "Unknown action"
 	end

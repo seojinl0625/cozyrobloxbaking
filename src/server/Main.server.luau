@@ -1,5 +1,6 @@
 --!strict
--- Server entry point. Wires remotes, player data, the bakery loop and world stations.
+-- Server entry point. Wires remotes, player data, the bakery loop, world stations and
+-- each player's kitchen (enchanted mixing pot + clay oven).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -11,6 +12,7 @@ local Constants = require(Shared:WaitForChild("Constants"))
 local PlayerData = require(script.Parent.Services.PlayerData)
 local Bakery = require(script.Parent.Services.Bakery)
 local Wishes = require(script.Parent.Services.Wishes)
+local Kitchen = require(script.Parent.Services.Kitchen)
 local BuildBakery = require(script.Parent.World.BuildBakery)
 
 -- Remotes ------------------------------------------------------------------
@@ -29,11 +31,17 @@ local openPanel = Instance.new("RemoteEvent")
 openPanel.Name = "OpenPanel" -- server -> client: a station was used
 openPanel.Parent = remotes
 
+local notify = Instance.new("RemoteEvent")
+notify.Name = "Notify" -- server -> client: a short message to show
+notify.Parent = remotes
+
 remotes.Parent = ReplicatedStorage
 
 -- A puff of sparkles at the station when something magical happens.
 -- Any station part with a ParticleEmitter named "Sparkle" joins in.
 local SPARKLE_STATIONS = {
+	StartMix = "Pot",
+	StartBake = "Oven",
 	Collect = "Oven",
 	CollectAll = "Oven",
 	HarvestAll = "Garden",
@@ -41,11 +49,13 @@ local SPARKLE_STATIONS = {
 	LearnRecipe = "Recipes",
 }
 
-local function sparkle(stationId: string)
+-- A player's own pot and oven only sparkle for them.
+local function sparkle(stationId: string, player: Player)
 	for _, descendant in Workspace:GetDescendants() do
 		if descendant:IsA("ParticleEmitter") and descendant.Name == "Sparkle" then
 			local holder = descendant.Parent
-			if holder and holder:GetAttribute("BakeryStation") == stationId then
+			local owner = holder and holder:GetAttribute("Owner")
+			if holder and holder:GetAttribute("BakeryStation") == stationId and (owner == nil or owner == player.UserId) then
 				descendant:Emit(24)
 			end
 		end
@@ -54,9 +64,9 @@ end
 
 request.OnServerInvoke = function(player, action, a, b)
 	local ok, message = Bakery.handle(player, action, a, b)
-	local stationId = ok and type(action) == "string" and SPARKLE_STATIONS[action]
+	local stationId = if ok and type(action) == "string" then SPARKLE_STATIONS[action] else nil
 	if stationId then
-		task.spawn(sparkle, stationId)
+		task.spawn(sparkle, stationId, player)
 	end
 	return ok, message
 end
@@ -78,6 +88,7 @@ end
 PlayerData.onChanged(function(player, data)
 	Wishes.refill(data) -- keeps the wishing well full, including on first load
 	ensureLeaderstats(player).Value = data.coins
+	Kitchen.refresh(player, data)
 	stateEvent:FireClient(player, {
 		data = data,
 		serverTime = os.time(),
@@ -94,11 +105,17 @@ local function hookPrompt(prompt: Instance)
 	if not prompt:IsA("ProximityPrompt") then
 		return
 	end
-	local stationId = prompt.Parent and prompt.Parent:GetAttribute("BakeryStation")
-	if type(stationId) ~= "string" then
+	local holder = prompt.Parent
+	local stationId = if holder then holder:GetAttribute("BakeryStation") else nil
+	if not holder or type(stationId) ~= "string" then
 		return
 	end
-	prompt.Triggered:Connect(function(player)
+	(prompt :: ProximityPrompt).Triggered:Connect(function(player)
+		local owner = holder:GetAttribute("Owner")
+		if owner ~= nil and owner ~= player.UserId then
+			notify:FireClient(player, "That's someone else's kitchen. Yours has your name above it!")
+			return
+		end
 		openPanel:FireClient(player, stationId)
 	end)
 end
@@ -108,4 +125,5 @@ for _, descendant in Workspace:GetDescendants() do
 end
 Workspace.DescendantAdded:Connect(hookPrompt)
 
+Kitchen.start()
 PlayerData.start()

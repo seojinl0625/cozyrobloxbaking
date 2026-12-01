@@ -25,14 +25,20 @@ Queen's Blessing). Enchanted treats sell for 3x and glow in the shop window.
 
 ## Core loop
 
-Garden + peddler → Hearth ovens → (sometimes Enchanted!) → Wishing well or Shop window →
-Spellbook and Cottage plans.
+Garden + peddler → Enchanted mixing pot → Clay oven → (sometimes Enchanted!) → Wishing well
+or Shop window → Spellbook and Cottage plans.
+
+Players spawn on the welcome rug inside the cottage, which is a warm log cabin with fairy
+lights dangling from the rafters. Every player gets their own kitchen nook with their name
+over it: **one enchanted mixing pot and one clay oven**. Only they can use it. Mixing takes a
+few seconds (the spoon stirs by itself); then the batter is poured into a free clay oven.
 
 | Station | In the world | What it does |
 |---|---|---|
-| Peddler's Cart 🧺 | Pantry shelves, left wall | Buy everyday basics |
+| Peddler's Cart 🧺 | Pantry cabinets, back-left | Buy everyday basics |
 | Enchanted Garden 🌱 | Raised beds outside, right | Plant seeds, harvest magic crops |
-| Hearth Ovens 🔥 | Stone dome oven, back wall | Bake treats, collect them |
+| Mixing Pot 🥣 | Your kitchen nook (side walls) | Mix ingredients into batter |
+| Clay Ovens 🔥 | Your kitchen nook, beside the pot | Bake the batter, collect treats |
 | Shop Window 🧁 | Counter with glass cloches | Sell everything |
 | Wishing Well 💌 | Stone well outside, front left | Grant or decline wish letters |
 | Recipe Spellbook 📖 | Glowing book on a lectern | Learn new treats |
@@ -55,7 +61,7 @@ Each treat has its own glow colour (in `Recipes.luau`) used for its sparkles, li
 
 ## Upgrades
 
-Another Hearth Oven, Fire Sprite Helpers (faster baking), New Garden Bed, Fairy Rain
+Another Clay Oven, Fire Sprite Helpers (faster baking), New Garden Bed, Fairy Rain
 (faster growing), Moth Queen's Blessing (Enchanted chance), Glass Cloche Window (+sell
 price), Fairy Lights & Wildflowers (+sell price).
 

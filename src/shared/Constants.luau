@@ -11,4 +11,9 @@ return table.freeze({
 	DataStoreName = "MoonflourHollow_v1",
 	AutosaveSeconds = 60,
 	WishSlots = 3,
+	-- Every player owns one enchanted mixing pot (mix batter here first) and starts
+	-- with one clay oven (bake the batter). More ovens come from Cottage Plans.
+	MixSeconds = 5,
+	KitchensFolderName = "Kitchens",
+	FairyBulbTag = "FairyBulb",
 })

@@ -10,16 +10,22 @@ folk who live in the wood. See [docs/CONCEPT.md](docs/CONCEPT.md) for the full c
 1. **Peddler's Cart**: buy everyday basics (Moonflour, butter, eggs...) with ✨ glimmer.
 2. **Enchanted Garden**: plant seeds for magical crops (Moonpetals, Starberries, Glowcaps...).
    They keep growing while you're away.
-3. **Hearth Ovens**: bake a treat. Sometimes it comes out **Enchanted** 💫 and sells for 3x.
-4. **Wishing Well**: storybook customers leave wish letters. Granting one pays more than
+3. **Enchanted Mixing Pot**: mix ingredients into batter (the spoon stirs itself).
+4. **Clay Oven**: bake the batter. Sometimes it comes out **Enchanted** 💫 and sells for 3x.
+5. **Wishing Well**: storybook customers leave wish letters. Granting one pays more than
    selling, and counts towards unlocking new recipes.
-5. **Shop Window**: sell everything else.
-6. **Recipe Spellbook**: learn new treats with glimmer once you've granted enough wishes.
-7. **Cottage Plans**: upgrades (more hearths and garden beds, faster baking and growing,
+6. **Shop Window**: sell everything else.
+7. **Recipe Spellbook**: learn new treats with glimmer once you've granted enough wishes.
+8. **Cottage Plans**: upgrades (more clay ovens and garden beds, faster baking and growing,
    better Enchanted chance, higher prices).
 
+Players spawn inside the cottage, a log cabin with fairy lights dangling from the rafters.
+Each player gets their own kitchen nook with their name above it: one enchanted mixing pot
+and one clay oven (six nooks along the side walls; set **Max Players to 6** in Game Settings,
+or extra players use their pot and oven from the HUD only).
+
 Each station is a ProximityPrompt in the world, and also a shortcut button at the bottom of
-the screen. Progress saves with DataStores.
+the screen that opens its tab in the storybook window. Progress saves with DataStores.
 
 ## Getting started
 
@@ -48,11 +54,15 @@ src/
     Constants.luau
   server/            ServerScriptService.Server
     Main.server.luau Remotes, leaderstats, station prompts
-    Services/        PlayerData (DataStore), Bakery (the loop, validates every request), Wishes
-    World/           BuildBakery: placeholder cottage, garden, well, lighting
+    Services/        PlayerData (DataStore), Bakery (the loop, validates every request), Wishes,
+                     Kitchen (gives each player a nook with their pot and oven)
+    World/           BuildBakery: placeholder cottage + cabin interior, garden, well, lighting
+                     Equipment: the enchanted mixing pot and clay oven models
+                     Build: shared part helpers
   client/            StarterPlayerScripts.Client
     Main.client.luau
-    UI/              BakeryUI (HUD and panels), Widgets (styled building blocks)
+    World.luau       Fairy-light twinkle, hides other players' kitchen prompts
+    UI/              BakeryUI (HUD, window, notifications, popups), Widgets (styled building blocks)
 docs/CONCEPT.md      The fairy-tale concept, treats, customers and upgrades
 docs/STYLE_GUIDE.md  Colours, materials, lighting and UI rules
 ```
@@ -61,5 +71,8 @@ docs/STYLE_GUIDE.md  Colours, materials, lighting and UI rules
 
 `BuildBakery` only runs when Workspace has no model named `Bakery`. Build or import your
 own `Bakery` model and the game uses it instead. Any part with a `BakeryStation`
-attribute (`Pantry`, `Garden`, `Oven`, `Display`, `Wishes`, `Recipes`, `Upgrades`) and a
-ProximityPrompt child becomes a working station.
+attribute (`Pantry`, `Garden`, `Display`, `Wishes`, `Recipes`, `Upgrades`) and a
+ProximityPrompt child becomes a working station. Add parts with a numeric `KitchenNook`
+attribute (1, 2, 3...) where each player's pot and oven should appear: on the floor against
+a wall, front face pointing into the room. Without any, nooks are placed in a ring around
+the spawn.

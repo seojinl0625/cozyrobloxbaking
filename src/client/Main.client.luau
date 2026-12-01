@@ -5,11 +5,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Constants = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Constants"))
 local BakeryUI = require(script.Parent:WaitForChild("UI"):WaitForChild("BakeryUI"))
+local World = require(script.Parent:WaitForChild("World"))
 
 local remotes = ReplicatedStorage:WaitForChild(Constants.RemotesFolderName)
 local requestRemote = remotes:WaitForChild("Request") :: RemoteFunction
 local stateEvent = remotes:WaitForChild("State") :: RemoteEvent
 local openPanel = remotes:WaitForChild("OpenPanel") :: RemoteEvent
+local notify = remotes:WaitForChild("Notify") :: RemoteEvent
 
 local function request(action: string, a: any?, b: any?)
 	task.spawn(function()
@@ -29,6 +31,7 @@ local function request(action: string, a: any?, b: any?)
 end
 
 BakeryUI.init(request)
+World.start()
 
 stateEvent.OnClientEvent:Connect(function(snapshot)
 	BakeryUI.setState(snapshot)
@@ -36,6 +39,10 @@ end)
 
 openPanel.OnClientEvent:Connect(function(panelId: string)
 	BakeryUI.open(panelId)
+end)
+
+notify.OnClientEvent:Connect(function(message: string)
+	BakeryUI.toast(message)
 end)
 
 -- The first snapshot may have fired before we connected; ask again.

@@ -25,6 +25,19 @@ function Widgets.stroke(parent: Instance, color: Color3?, thickness: number?)
 	s.Parent = parent
 end
 
+-- A stroke that shimmers from one colour to another (storybook gilt to rose).
+function Widgets.gradientStroke(parent: Instance, from: Color3, to: Color3, thickness: number?)
+	local s = Instance.new("UIStroke")
+	s.Color = Color3.new(1, 1, 1)
+	s.Thickness = thickness or 2
+	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	s.Parent = parent
+	local g = Instance.new("UIGradient")
+	g.Color = ColorSequence.new(from, to)
+	g.Rotation = 20
+	g.Parent = s
+end
+
 function Widgets.padding(parent: Instance, px: number)
 	local p = Instance.new("UIPadding")
 	p.PaddingTop = UDim.new(0, px)

@@ -60,7 +60,9 @@ magical they feel.
 
 - Time of day: twilight (ClockTime about 18.9). Lavender sky, warm windows.
 - Atmosphere: soft lilac haze (density about 0.3) so the wood fades into the distance.
-- Interior: warm Bulb string lights and the orange hearth fire.
+- Interior: a log cabin. Fairy lights swag along every rafter with strands dangling down
+  (mostly warm white, a few rose, lavender and starlight bulbs; about a third twinkle slowly
+  on the client). A stone fireplace and the clay ovens give orange firelight.
 - Exterior: cool magic lights (lavender well, mint and silver glowcaps) against warm windows.
 - Fireflies drift across the whole lawn (one big box ParticleEmitter, Starlight colour).
 - Post-processing: gentle bloom (threshold about 1.1) so neon glows softly; a faint rosy tint.
@@ -77,7 +79,12 @@ magical they feel.
 ## 5. Props that sell the vibe
 
 - Thatched cottage with a round window on each side of an open rose-pink door, flower boxes.
-- Stone dome hearth oven with a chimney.
+- Inside: honey and oak log walls, dark rafters and a plank ceiling, a stone fireplace with a
+  mantel and the Enchantments chalkboard, little gingham-curtained windows, dried flowers
+  hanging upside down from the rafters.
+- Each player's kitchen nook: a sage counter with a gingham skirt, an enchanted mixing pot
+  (dark sage glaze, gilt band and rim, wooden spoon, hovering stars, batter that glows in the
+  treat's colour) and a terracotta clay oven on a stone plinth with painted flowers.
 - Raised garden beds with a cream picket fence and a hand-painted sign.
 - Wishing well with a tiny thatched roof and paper wish letters floating over glowing water.
 - Giant red-and-cream toadstools, clusters of glowcaps, flowering bushes.
@@ -93,7 +100,12 @@ magical they feel.
 - **Buttons:** SageDark with Butter text in **Fredoka One**. Disabled buttons are Parchment
   with Walnut text.
 - **Body text:** Gotham Medium in Ink. Flavour lines in Source Sans Italic, Walnut.
-- **Toasts:** a Twilight ribbon with Moonglow text and a Gilt border.
+- **Window:** one storybook window with a tab sidebar (icon + name, icons only on phones),
+  a Twilight title bar with three dots (the rose one closes) and a name tag. Drag it by the
+  title bar. The layout borrows from WindUI's look; the code is our own.
+- **Notifications:** Twilight cards that slide in at the bottom-right and stack, with a Gilt
+  timer bar along the bottom.
+- **Popups:** a dimmed screen and a Parchment card with icon, Fondamento title and buttons.
 - **HUD:** Butter pills with Gilt borders for ✨ glimmer and 💌 wishes granted; a row of Sage
   shortcut buttons with Gilt borders.
 - Fondamento is for titles only, never for small text.
@@ -108,5 +120,7 @@ magical they feel.
 - Real-world-ish scale: counters about 3.5 studs high, doors about 9 studs.
 - Export as FBX, one prop per file, origin at the base centre.
 - To hook a model into gameplay, give one of its parts a `BakeryStation` attribute
-  (`Pantry`, `Garden`, `Oven`, `Display`, `Wishes`, `Recipes` or `Upgrades`) and a
-  ProximityPrompt. Add a ParticleEmitter named `Sparkle` (Rate 0) for the magic puff.
+  (`Pantry`, `Garden`, `Display`, `Wishes`, `Recipes` or `Upgrades`) and a
+  ProximityPrompt. The pot and oven are per player and built in code (`World/Equipment`); a
+  custom Bakery model only needs parts with a numeric `KitchenNook` attribute where they go
+  (on the floor against a wall, front face pointing into the room). Add a ParticleEmitter named `Sparkle` (Rate 0) for the magic puff.
