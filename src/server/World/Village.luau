@@ -281,7 +281,7 @@ function Village.market(parent: Instance, centre: Vector3, entrance: Vector3)
 	for i = 0, 3 do
 		local angle = entranceAngle + math.rad(90 * i + 20)
 		local position = centre + Vector3.new(math.cos(angle) * 18, 0, math.sin(angle) * 18)
-		Village.bench(folder, CFrame.lookAt(position, Vector3.new(centre.X, 0, centre.Z)) * CFrame.Angles(0, math.pi, 0))
+		Village.bench(folder, CFrame.lookAt(position, Vector3.new(centre.X, 0, centre.Z)))
 	end
 
 	-- Trees around the edge.

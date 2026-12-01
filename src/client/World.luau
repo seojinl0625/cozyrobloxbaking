@@ -40,10 +40,12 @@ local function gatePrompt(prompt: Instance)
 	local proximityPrompt = prompt :: ProximityPrompt
 	local function update()
 		local owner = holder:GetAttribute("Owner")
-		proximityPrompt.Enabled = owner == nil or owner == Players.LocalPlayer.UserId
+		local hidden = holder:GetAttribute("Hidden") == true -- shop items not bought yet
+		proximityPrompt.Enabled = not hidden and (owner == nil or owner == Players.LocalPlayer.UserId)
 	end
 	update()
 	holder:GetAttributeChangedSignal("Owner"):Connect(update)
+	holder:GetAttributeChangedSignal("Hidden"):Connect(update)
 end
 
 function World.start()

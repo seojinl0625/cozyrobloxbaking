@@ -32,6 +32,9 @@ type Plot = {
 	signs: { TextLabel },
 	owner: Player?,
 	kit: Equipment.Kit?,
+	items: { [string]: Model }, -- shop furniture and rooms, shown once bought
+	locks: { [string]: Model }, -- locked doors in front of rooms not bought yet
+	shownKey: string?, -- which items are currently shown, to skip needless work
 }
 
 local VACANT = 0
@@ -47,8 +50,18 @@ local function scan(model: Model): Plot
 	local nook: CFrame? = nil
 	local stations: { BasePart } = {}
 	local signs: { TextLabel } = {}
+	local items: { [string]: Model } = {}
+	local locks: { [string]: Model } = {}
 	for _, descendant in model:GetDescendants() do
-		if descendant:IsA("SpawnLocation") then
+		if descendant:IsA("Model") then
+			local itemId = descendant:GetAttribute("ShopItem")
+			local lockId = descendant:GetAttribute("LockFor")
+			if type(itemId) == "string" then
+				items[itemId] = descendant
+			elseif type(lockId) == "string" then
+				locks[lockId] = descendant
+			end
+		elseif descendant:IsA("SpawnLocation") then
 			spawn = descendant
 		elseif descendant:IsA("BasePart") then
 			if descendant:GetAttribute("KitchenNook") ~= nil and not nook then
@@ -73,6 +86,9 @@ local function scan(model: Model): Plot
 		nook = nook :: CFrame,
 		stations = stations,
 		signs = signs,
+		items = items,
+		locks = locks,
+		shownKey = nil,
 		owner = nil,
 		kit = nil,
 	}
@@ -87,6 +103,49 @@ local function setOwner(plot: Plot, player: Player?)
 	end
 	for _, sign in plot.signs do
 		sign.Text = if player then ("%s's Bakery"):format(player.DisplayName) else EMPTY_SIGN
+	end
+end
+
+-- Shows or hides a whole model in place (parts, lights, effects, prompts) without
+-- moving it, so prompts stay hooked up. Original values are kept in attributes.
+local function setShown(model: Model, shown: boolean)
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			if d:GetAttribute("BaseTransparency") == nil then
+				d:SetAttribute("BaseTransparency", d.Transparency)
+				d:SetAttribute("BaseCollide", d.CanCollide)
+				d:SetAttribute("BaseQuery", d.CanQuery)
+			end
+			d.Transparency = if shown then d:GetAttribute("BaseTransparency") :: number else 1
+			d.CanCollide = shown and d:GetAttribute("BaseCollide") == true
+			d.CanQuery = shown and d:GetAttribute("BaseQuery") == true
+			if d:GetAttribute("BakeryStation") ~= nil then
+				d:SetAttribute("Hidden", not shown)
+			end
+		elseif d:IsA("Light") or d:IsA("ParticleEmitter") or d:IsA("LayerCollector") or d:IsA("ProximityPrompt") then
+			(d :: any).Enabled = shown
+		end
+	end
+end
+
+local function showItems(plot: Plot, owned: { [string]: boolean })
+	local keys = {}
+	for id in plot.items do
+		if owned[id] then
+			table.insert(keys, id)
+		end
+	end
+	table.sort(keys)
+	local key = table.concat(keys, ",")
+	if key == plot.shownKey then
+		return
+	end
+	plot.shownKey = key
+	for id, model in plot.items do
+		setShown(model, owned[id] == true)
+	end
+	for id, model in plot.locks do
+		setShown(model, owned[id] ~= true)
 	end
 end
 
@@ -182,6 +241,7 @@ local function release(player: Player)
 		plot.kit = nil
 	end
 	setOwner(plot, nil)
+	showItems(plot, {})
 end
 
 -- Repaint a player's pot and oven from their latest data (called on every change).
@@ -190,6 +250,18 @@ function Plots.refresh(player: Player, data: Data)
 	if plot and plot.kit then
 		Equipment.update(plot.kit, viewFor(data))
 	end
+	if plot then
+		showItems(plot, data.owned)
+	end
+end
+
+-- Every claimed plot's model, by owner (used by Services/Customers).
+function Plots.owners(): { [Player]: Model }
+	local result = {}
+	for player, plot in plotOf do
+		result[player] = plot.model
+	end
+	return result
 end
 
 function Plots.start(models: { Model })
@@ -197,6 +269,7 @@ function Plots.start(models: { Model })
 		local plot = scan(model)
 		table.insert(plots, plot)
 		setOwner(plot, nil)
+		showItems(plot, {})
 	end
 
 	Players.PlayerAdded:Connect(claim)

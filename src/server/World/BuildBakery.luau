@@ -26,6 +26,7 @@ local Constants = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild(
 local Build = require(script.Parent:WaitForChild("Build"))
 local TreatModels = require(script.Parent:WaitForChild("TreatModels"))
 local Village = require(script.Parent:WaitForChild("Village"))
+local Rooms = require(script.Parent:WaitForChild("Rooms"))
 
 local part, ball, cylinder, light = Build.part, Build.ball, Build.cylinder, Build.light
 local sparkleEmitter, station, ghost = Build.sparkleEmitter, Build.station, Build.ghost
@@ -37,8 +38,22 @@ local ROOF_HEIGHT = 12
 local DOOR_WIDTH = 10
 local DOOR_HEIGHT = 12
 
--- Shelf positions along the side walls; the owner's kitchen nook is the middle left one.
-local NOOK_Z = { -12, -1, 10 }
+-- Shelf positions along the left wall; the owner's kitchen nook is under the second.
+local NOOK_Z = { -12, -1 }
+
+-- Openings in the side walls (z range along the wall, y range). The bay window is
+-- always there; the doorways lead to rooms bought in the shop (see Config/Shop) and
+-- are closed by a locked door until then.
+type Opening = { z0: number, z1: number, y0: number, y1: number }
+local RIGHT_OPENINGS: { Opening } = {
+	{ z0 = -4, z1 = 6, y0 = 0, y1 = 10 }, -- Sunroom doorway
+	{ z0 = 10, z1 = 18, y0 = 2.5, y1 = 11 }, -- bay window
+}
+local LEFT_OPENINGS: { Opening } = {
+	{ z0 = 8, z1 = 16, y0 = 0, y1 = 10 }, -- Tea Room doorway
+}
+local LOG_DIAMETER = 1.4
+local LOG_STEP = 1.3
 
 -- Neighborhood layout: cottages 120 studs apart, rows 75 studs either side of the lane.
 local PLOT_SPACING = 120
@@ -277,6 +292,62 @@ end
 -- Cabin interior -------------------------------------------------------------------
 
 -- Honey-coloured logs stacked along the inside of every wall, leaving the doorway open.
+-- Splits a wall into solid rectangles around its openings: (u0, u1) along the wall,
+-- (v0, v1) in height.
+local function wallPieces(from: number, to: number, height: number, openings: { Opening }): { { number } }
+	local sorted = table.clone(openings)
+	table.sort(sorted, function(a, b)
+		return a.z0 < b.z0
+	end)
+	local pieces = {}
+	local u = from
+	for _, o in sorted do
+		if o.z0 > u then
+			table.insert(pieces, { u, o.z0, 0, height })
+		end
+		if o.y0 > 0 then
+			table.insert(pieces, { o.z0, o.z1, 0, o.y0 })
+		end
+		table.insert(pieces, { o.z0, o.z1, o.y1, height })
+		u = o.z1
+	end
+	if u < to then
+		table.insert(pieces, { u, to, 0, height })
+	end
+	return pieces
+end
+
+-- A side wall (cream plaster outside, logs inside) with openings cut into it, and a
+-- dark log frame around each opening.
+local function sideWall(bakery: Model, side: number, halfW: number, halfD: number, openings: { Opening })
+	local x = side * halfW
+	local inset = 0.5 + LOG_DIAMETER * 0.4
+	for _, piece in wallPieces(-halfD, halfD, WALL_HEIGHT, openings) do
+		local u0, u1, v0, v1 = piece[1], piece[2], piece[3], piece[4]
+		part(bakery, if side < 0 then "LeftWall" else "RightWall", Vector3.new(1, v1 - v0, u1 - u0), CFrame.new(x, (v0 + v1) / 2, (u0 + u1) / 2), Palette.Cream, Enum.Material.Plaster)
+		local a, b = math.max(u0, -halfD + 0.5), math.min(u1, halfD - 0.5)
+		local course = 0
+		local y = LOG_DIAMETER / 2
+		while y < WALL_HEIGHT do
+			course += 1
+			if y - LOG_DIAMETER / 2 >= v0 - 0.01 and y + LOG_DIAMETER / 2 <= v1 + 0.2 then
+				local color = if course % 2 == 0 then Palette.Honey else Palette.Oak
+				Build.log(bakery, "Log", b - a, LOG_DIAMETER, CFrame.new(side * (halfW - inset), y, (a + b) / 2) * CFrame.Angles(0, math.rad(90), 0), color)
+			end
+			y += LOG_STEP
+		end
+	end
+	for _, o in openings do
+		for _, z in { o.z0 - 0.4, o.z1 + 0.4 } do
+			part(bakery, "OpeningPost", Vector3.new(1.8, o.y1 - o.y0, 0.8), CFrame.new(x - side * 0.4, (o.y0 + o.y1) / 2, z), Palette.LogDark, Enum.Material.Wood)
+		end
+		part(bakery, "OpeningHeader", Vector3.new(1.8, 0.8, o.z1 - o.z0 + 1.6), CFrame.new(x - side * 0.4, o.y1, (o.z0 + o.z1) / 2), Palette.LogDark, Enum.Material.Wood)
+		if o.y0 > 0 then
+			part(bakery, "OpeningSill", Vector3.new(1.8, 0.4, o.z1 - o.z0 + 1.6), CFrame.new(x - side * 0.4, o.y0, (o.z0 + o.z1) / 2), Palette.LogDark, Enum.Material.Wood)
+		end
+	end
+end
+
 local function logWalls(bakery: Model, halfW: number, halfD: number)
 	local diameter = 1.4
 	local step = 1.3
@@ -289,7 +360,6 @@ local function logWalls(bakery: Model, halfW: number, halfD: number)
 		local color = if course % 2 == 0 then Palette.Honey else Palette.Oak
 		Build.log(bakery, "Log", ROOM_WIDTH - 1, diameter, CFrame.new(0, y, -halfD + inset), color)
 		for _, side in { -1, 1 } do
-			Build.log(bakery, "Log", ROOM_DEPTH - 1, diameter, CFrame.new(side * (halfW - inset), y, 0) * CFrame.Angles(0, math.rad(90), 0), color)
 			Build.log(bakery, "Log", sideWidth - 0.5, diameter, CFrame.new(side * (halfW - sideWidth / 2), y, halfD - inset), color)
 		end
 		if y > DOOR_HEIGHT then
@@ -409,6 +479,9 @@ local function fairyLights(bakery: Model, halfW: number, rafterZ: { number }, ra
 			end
 			-- Dangling strand, a different length each time.
 			local length = 2.2 + ((strand * 7 + r * 3) % 5) * 0.8
+			if z < -13 and x > 8 then
+				length = 0.9 -- keep headroom over the reading loft
+			end
 			local bottom = hook - Vector3.new(0, length, 0)
 			Build.strand(lights, "Wire", hook, bottom, 0.05, Palette.SageDark)
 			local count = math.floor(length / 0.9)
@@ -443,25 +516,22 @@ end
 -- The invisible marker where the owner's mixing pot and clay oven are placed: on the
 -- floor against the left wall, facing into the room. Shelves of jars line both walls.
 local function kitchenNooks(bakery: Model, halfW: number)
-	for _, side in { -1, 1 } do
-		for _, z in NOOK_Z do
-			if side == -1 and z == NOOK_Z[2] then
-				local wallX = side * (halfW - 1.4)
-				local marker = part(bakery, "KitchenNook", Vector3.new(1, 0.2, 1), CFrame.lookAt(Vector3.new(wallX, 0.2, z), Vector3.new(0, 0.2, z)), Palette.Oak)
-				marker.Transparency = 1
-				ghost(marker)
-				marker:SetAttribute("KitchenNook", 1)
-			end
-			-- A shelf of jars along the wall, and lanterns in between.
-			part(bakery, "NookShelf", Vector3.new(1.4, 0.3, 8), CFrame.new(side * (halfW - 1.9), 9.2, z), Palette.Oak, Enum.Material.Wood)
-			for j = -1, 1 do
-				local jar = part(bakery, "NookJar", Vector3.new(0.8, 1.1, 0.8), CFrame.new(side * (halfW - 1.9), 9.9, z + j * 2.4), if j == 0 then Palette.Rose else Palette.Parchment, Enum.Material.Glass)
-				jar.Transparency = 0.45
-			end
+	local wallX = -(halfW - 1.4)
+	local z = NOOK_Z[2]
+	local marker = part(bakery, "KitchenNook", Vector3.new(1, 0.2, 1), CFrame.lookAt(Vector3.new(wallX, 0.2, z), Vector3.new(0, 0.2, z)), Palette.Oak)
+	marker.Transparency = 1
+	ghost(marker)
+	marker:SetAttribute("KitchenNook", 1)
+	-- Shelves of jars along the left wall, and lanterns on both walls.
+	for _, shelfZ in NOOK_Z do
+		part(bakery, "NookShelf", Vector3.new(1.4, 0.3, 8), CFrame.new(-(halfW - 1.9), 9.2, shelfZ), Palette.Oak, Enum.Material.Wood)
+		for j = -1, 1 do
+			local jar = part(bakery, "NookJar", Vector3.new(0.8, 1.1, 0.8), CFrame.new(-(halfW - 1.9), 9.9, shelfZ + j * 2.4), if j == 0 then Palette.Rose else Palette.Parchment, Enum.Material.Glass)
+			jar.Transparency = 0.45
 		end
-		for _, z in { -6.5, 4.5 } do
-			bulb(bakery, Vector3.new(side * (halfW - 1.6), 8, z))
-		end
+	end
+	for _, lamp in { Vector3.new(-1, 8, -6.5), Vector3.new(-1, 8, 4.5), Vector3.new(1, 8, -8), Vector3.new(1, 8, 8) } do
+		bulb(bakery, Vector3.new(lamp.X * (halfW - 1.6), lamp.Y, lamp.Z))
 	end
 end
 
@@ -503,8 +573,8 @@ function BuildBakery.buildCottage(): Model
 	-- Outside: cream plaster walls and a dark timber frame. Inside: the log cabin.
 	local wallY = WALL_HEIGHT / 2
 	part(bakery, "BackWall", Vector3.new(ROOM_WIDTH, WALL_HEIGHT, 1), CFrame.new(0, wallY, -halfD), Palette.Cream, Enum.Material.Plaster)
-	part(bakery, "LeftWall", Vector3.new(1, WALL_HEIGHT, ROOM_DEPTH), CFrame.new(-halfW, wallY, 0), Palette.Cream, Enum.Material.Plaster)
-	part(bakery, "RightWall", Vector3.new(1, WALL_HEIGHT, ROOM_DEPTH), CFrame.new(halfW, wallY, 0), Palette.Cream, Enum.Material.Plaster)
+	sideWall(bakery, -1, halfW, halfD, LEFT_OPENINGS)
+	sideWall(bakery, 1, halfW, halfD, RIGHT_OPENINGS)
 	local sideWidth = (ROOM_WIDTH - DOOR_WIDTH) / 2
 	part(bakery, "FrontWallL", Vector3.new(sideWidth, WALL_HEIGHT, 1), CFrame.new(-halfW + sideWidth / 2, wallY, halfD), Palette.Cream, Enum.Material.Plaster)
 	part(bakery, "FrontWallR", Vector3.new(sideWidth, WALL_HEIGHT, 1), CFrame.new(halfW - sideWidth / 2, wallY, halfD), Palette.Cream, Enum.Material.Plaster)
@@ -521,6 +591,7 @@ function BuildBakery.buildCottage(): Model
 	cabinWindow(bakery, -10, halfD)
 	cabinWindow(bakery, 10, halfD)
 	kitchenNooks(bakery, halfW)
+	Rooms.build(bakery)
 
 	-- Braided rugs: a round welcome rug where you appear, and a long one by the counter.
 	cylinder(bakery, "WelcomeRug", 0.1, 9, Vector3.new(0, 0.12, 15), Palette.Gingham, Enum.Material.Fabric).CanCollide = false
@@ -582,15 +653,15 @@ function BuildBakery.buildCottage(): Model
 	buildGarden(bakery, Vector3.new(halfW + 10, 0, halfD - 6))
 	Village.frontYard(bakery, halfW, halfD, ROW_OFFSET)
 	toadstool(bakery, Vector3.new(-42, 0, 36), 1.6, Palette.Toadstool)
-	toadstool(bakery, Vector3.new(-42, 0, 8), 1.1, Palette.RoseDeep)
+	toadstool(bakery, Vector3.new(-52, 0, -6), 1.1, Palette.RoseDeep)
 	toadstool(bakery, Vector3.new(14, 0, 46), 1.3, Palette.Toadstool)
 	toadstool(bakery, Vector3.new(-36, 0, -38), 2, Palette.Toadstool)
 	toadstool(bakery, Vector3.new(40, 0, -34), 1.4, Palette.RoseDeep)
 	glowcaps(bakery, Vector3.new(-22, 0, 32), Palette.Lavender)
 	glowcaps(bakery, Vector3.new(16, 0, 38), Color3.fromRGB(150, 255, 200))
-	glowcaps(bakery, Vector3.new(-38, 0, 18), Palette.Moonglow)
+	glowcaps(bakery, Vector3.new(-50, 0, 24), Palette.Moonglow)
 	glowcaps(bakery, Vector3.new(30, 0, 40), Palette.Lavender)
-	bush(bakery, Vector3.new(-halfW - 4, 0, halfD - 4), Palette.Rose)
+	bush(bakery, Vector3.new(-halfW - 4, 0, halfD + 3), Palette.Rose)
 	bush(bakery, Vector3.new(-halfW - 4, 0, -6), Palette.Lavender)
 	bush(bakery, Vector3.new(halfW + 4, 0, -12), Palette.Moonglow)
 	bush(bakery, Vector3.new(-12, 0, halfD + 4), Palette.Rose)

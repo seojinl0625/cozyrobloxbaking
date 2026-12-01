@@ -70,9 +70,16 @@ Another Clay Oven, Fire Sprite Helpers (faster baking), New Garden Bed, Fairy Ra
 (faster growing), Moth Queen's Blessing (Enchanted chance), Glass Cloche Window (+sell
 price), Fairy Lights & Wildflowers (+sell price).
 
+## Furniture, rooms and visitors
+
+Glimmer buys furniture (60 to 260) and whole new rooms (Reading Loft 900, Sunroom 1500,
+Tea Room 3000). Everything adds comfort; café tables and the bigger rooms add seats.
+Fairy-tale visitors walk in on a timer and order a treat you have in the shop window. They
+are public-domain storybook folk drawn in our own look: Red Riding Hood, a woodcutter, a
+gingerbread man, a bear, a frog prince, a fairy godmother, a cat in boots and Goldilocks.
+
 ## Ideas for later (not built yet)
 
-- Customers walk up to the cottage as NPCs, with their wish letter in a speech bubble.
 - Each customer has a friendship meter; at max they gift a decoration or a rare seed.
 - Seasons in the wood (bluebell spring, harvest autumn, frost-fair winter) with limited treats.
 - Enchanted treats with small effects when a player eats one (float, glow trail, tiny size).

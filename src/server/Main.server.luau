@@ -15,6 +15,7 @@ local PlayerData = require(script.Parent.Services.PlayerData)
 local Bakery = require(script.Parent.Services.Bakery)
 local Wishes = require(script.Parent.Services.Wishes)
 local Plots = require(script.Parent.Services.Plots)
+local Customers = require(script.Parent.Services.Customers)
 local BuildBakery = require(script.Parent.World.BuildBakery)
 
 -- Remotes ------------------------------------------------------------------
@@ -49,6 +50,7 @@ local SPARKLE_STATIONS = {
 	HarvestAll = "Garden",
 	GrantWish = "Wishes",
 	LearnRecipe = "Recipes",
+	BuyItem = "Shop",
 }
 
 -- A player's own pot and oven only sparkle for them.
@@ -136,4 +138,5 @@ end
 Workspace.DescendantAdded:Connect(hookPrompt)
 
 Plots.start(plotModels)
+Customers.start(notify)
 PlayerData.start()

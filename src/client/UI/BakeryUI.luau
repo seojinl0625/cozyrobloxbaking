@@ -20,6 +20,7 @@ local Ingredients = require(Config:WaitForChild("Ingredients"))
 local Recipes = require(Config:WaitForChild("Recipes"))
 local Upgrades = require(Config:WaitForChild("Upgrades"))
 local Customers = require(Config:WaitForChild("Customers"))
+local Shop = require(Config:WaitForChild("Shop"))
 local Constants = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Constants"))
 
 local Widgets = require(script.Parent:WaitForChild("Widgets"))
@@ -35,6 +36,7 @@ local PANELS = {
 	{ id = "Wishes", title = "Wishing Well", icon = "💌" },
 	{ id = "Recipes", title = "Recipe Spellbook", icon = "📖" },
 	{ id = "Upgrades", title = "Cottage Plans", icon = "🏡" },
+	{ id = "Shop", title = "Furniture & Rooms", icon = "🛋️" },
 }
 
 local CURRENCY = Constants.CurrencyIcon
@@ -418,6 +420,41 @@ function renderers.Upgrades()
 	end
 end
 
+function renderers.Shop()
+	local data = state.data
+	local owned = data.owned or {}
+	heading(0, ("Comfort %d  ·  %d seats for visitors"):format(Shop.comfort(owned), Shop.seats(owned)))
+	note(1, "Comfort brings fairy-tale visitors more often and makes them tip more. Seats let more of them wait at once.")
+	local order = 2
+	for _, kind in { "Room", "Furniture" } do
+		heading(order, if kind == "Room" then "New rooms for the cottage" else "Furniture")
+		order += 1
+		for _, item in Shop.List do
+			if item.kind == kind then
+				local has = owned[item.id] == true
+				local perks = ("+%d comfort"):format(item.comfort)
+				if item.seats then
+					perks ..= ("  ·  +%d seat%s"):format(item.seats, if item.seats == 1 then "" else "s")
+				end
+				Widgets.row(
+					content,
+					order,
+					item.icon,
+					item.name,
+					("%s  ·  %s"):format(item.description, perks),
+					if has then "Owned" else ("%d %s"):format(item.price, CURRENCY),
+					not has and data.coins >= item.price,
+					function()
+						request("BuyItem", item.id)
+					end,
+					if has then Palette.Sage else nil
+				)
+				order += 1
+			end
+		end
+	end
+end
+
 local tabButtons: { [string]: TextButton } = {}
 local sidebar: ScrollingFrame
 local windowScale: UIScale
@@ -434,6 +471,7 @@ local SUBTITLES = {
 	Wishes = "Letters from the folk of the wood",
 	Recipes = "New treats, unlocked by granting wishes",
 	Upgrades = "Make the cottage cosier and quicker",
+	Shop = "Spend glimmer to furnish and grow your bakery",
 }
 
 -- Highlight the selected tab and grow its little gilt marker.
@@ -904,7 +942,7 @@ local function welcome()
 	showPopup(
 		"🏡",
 		"Welcome to " .. Constants.GameName,
-		"This cottage is your very own bakery, with your name over the door. Inside are your enchanted mixing pot and clay oven. Mix batter in the pot, bake it in the oven, then sell it or grant a wish.",
+		"This cottage is your very own bakery, with your name over the door. Inside are your enchanted mixing pot and clay oven. Mix batter in the pot, bake it in the oven, then sell it or grant a wish. Fairy-tale visitors will stop by your counter to buy treats, and you can spend glimmer on furniture and new rooms.",
 		{
 			{ text = "Open my pot", primary = true, onClick = function()
 				BakeryUI.open("Pot")

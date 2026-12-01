@@ -11,6 +11,7 @@ local Config = Shared:WaitForChild("Config")
 local Ingredients = require(Config:WaitForChild("Ingredients"))
 local Recipes = require(Config:WaitForChild("Recipes"))
 local Upgrades = require(Config:WaitForChild("Upgrades"))
+local Shop = require(Config:WaitForChild("Shop"))
 local Constants = require(Shared:WaitForChild("Constants"))
 
 local PlayerData = require(script.Parent:WaitForChild("PlayerData"))
@@ -285,6 +286,23 @@ function actions.BuyUpgrade(_player, data, upgradeId)
 	data.coins -= cost
 	data.upgrades[upgradeId] = level + 1
 	return true, nil
+end
+
+-- Furniture and rooms for the cottage (they appear in the world via Services/Plots).
+function actions.BuyItem(_player, data, itemId)
+	local item = if type(itemId) == "string" then Shop.ById[itemId] else nil
+	if not item then
+		return false, "Unknown item"
+	end
+	if data.owned[item.id] then
+		return false, "You already have that"
+	end
+	if data.coins < item.price then
+		return false, "Not enough " .. CURRENCY
+	end
+	data.coins -= item.price
+	data.owned[item.id] = true
+	return true, ("%s %s is yours!"):format(item.icon, item.name)
 end
 
 function actions.LearnRecipe(_player, data, recipeId)

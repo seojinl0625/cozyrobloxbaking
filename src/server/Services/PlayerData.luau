@@ -43,6 +43,7 @@ export type Data = {
 	upgrades: { [string]: number },
 	recipes: { [string]: boolean },
 	pot: Pot,
+	owned: { [string]: boolean }, -- furniture and rooms bought in the shop (Config/Shop)
 	ovens: { [string]: Oven }, -- clay ovens, keyed by slot number as a string ("1", "2"...)
 	garden: { [string]: Plot }, -- keyed by bed number as a string
 	wishes: { Wish },
@@ -75,6 +76,7 @@ local function defaultData(): Data
 		upgrades = {},
 		recipes = { [Recipes.StarterId] = true },
 		pot = {},
+		owned = {},
 		ovens = {},
 		garden = {},
 		wishes = {},

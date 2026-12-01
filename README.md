@@ -18,6 +18,19 @@ folk who live in the wood. See [docs/CONCEPT.md](docs/CONCEPT.md) for the full c
 7. **Recipe Spellbook**: learn new treats with glimmer once you've granted enough wishes.
 8. **Cottage Plans**: upgrades (more clay ovens and garden beds, faster baking and growing,
    better Enchanted chance, higher prices).
+9. **Furniture & Rooms**: spend glimmer on furniture (a sleepy cat, lemon tree, armchair,
+   bookshelf, café table, grandfather clock, chandelier) and on new rooms that grow the
+   cottage (a reading loft, a glass sunroom, a thatched tea room). Bought pieces appear in
+   your own cottage. Each adds **comfort** (visitors come more often and tip more) and some add
+   **seats** (more visitors can wait at once).
+10. **Fairy-tale visitors**: every 20 to 35 seconds or so (sooner with more comfort), a visitor
+   walks up the lane, through your gate and to your counter: Red Riding Hood, a woodcutter, a
+   gingerbread man, a bear, a frog prince, a fairy godmother, a cat in boots, Goldilocks. Their
+   order floats over their head with a patience bar. Press E to serve them from your shop window
+   for 25% more than the window price, plus a comfort tip. If they wait too long, they leave.
+
+Inside, the cabin isn't a plain box: a bay window seat, a stone inglenook by the fireplace,
+an L-shaped kitchen nook, and side doors that open onto the sunroom and tea room once bought.
 
 The world is a little neighborhood of identical cottages, two rows facing each other across
 a village green with a cobbled lane and lamp posts. Each player gets their own cottage, with
@@ -53,14 +66,20 @@ To build a place file without Studio: `rojo build -o MoonflourHollow.rbxlx`.
 ```
 src/
   shared/            ReplicatedStorage.Shared
-    Config/          Palette, Ingredients, Recipes, Customers, Upgrades (all balance numbers live here)
+    Config/          Palette, Ingredients, Recipes, Customers, Upgrades, Shop, Visitors
+                     (all balance numbers live here)
     Constants.luau
   server/            ServerScriptService.Server
     Main.server.luau Remotes, leaderstats, station prompts
     Services/        PlayerData (DataStore), Bakery (the loop, validates every request), Wishes,
-                     Plots (gives each player a cottage: spawn, sign, pot and oven)
+                     Plots (gives each player a cottage: spawn, sign, pot and oven, bought items)
+                     Customers (fairy-tale NPC visitors on a timer)
     World/           BuildBakery: cottage template, neighborhood layout, lighting
                      Equipment: the enchanted mixing pot and clay oven models
+                     Rooms: bay window, inglenook, shop furniture and rooms
+                     Characters: the fairy-tale visitor models
+                     Village: yard, lane props, town market, wishing well
+                     TreatModels: the treat models on trays and in cloches
                      Build: shared part helpers
   client/            StarterPlayerScripts.Client
     Main.client.luau
