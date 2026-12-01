@@ -82,6 +82,10 @@ they just did):
 - 🌱 Fern the Gardener (500): picks ripe crops and sows the same seeds again.
 - 📣 Wren the Town Crier (800): rings the bell out front so visitors come 25% more often.
 
+**Walls, windows and doors:** every wall is cut with real openings (glazed windows in front and
+back, doorways to the Sunroom and Tea Room, the bay window), with log frames that stick out
+slightly past the plaster so no two surfaces share a plane (that is what made them flicker).
+
 **Growing the bakery:** buy more garden beds (also by pressing E at a locked bed), more clay
 ovens, and a Bigger Mixing Pot that mixes several batches at once (each fills one oven), from
 the Garden, Oven and Pot tabs or Cottage Plans.
@@ -90,10 +94,14 @@ the Garden, Oven and Pot tabs or Cottage Plans.
 rings the village, with rolling hills beyond. Fairy-lit trees, string lights, path lanterns and
 lanterns at every gate light the town, and the paths are 3D gravel.
 
-**Quick keys:** at the mixing pot, clay oven and garden, **E** does the next step right away
-(mix your last recipe, pour the batter into the oven, bake, collect, harvest) and **F** opens
-the menu. Regular visitors wait about two minutes; about one in five is a ⭐ VIP who only waits
-40 seconds but pays 2.5x. Buttons at the top of the screen take you to your Garden, Home or the
+**One key, E:** at the mixing pot and clay oven, **E** does the next step (pour the batter,
+bake, collect). When the pot is empty, E pops up a small recipe picker above the bottom bar so
+you choose what to mix (and how many batches, with a bigger pot). At the garden, E harvests
+whatever is ripe, or opens the seed list if nothing is. Glass showcases still have F to open the
+shop window. Regular visitors wait about two minutes; about one in five is a ⭐ VIP who only waits
+40 seconds but pays 2.5x (VIPs are the only visitors that send a notification; everyone else pays
+with a little "+N" floating over their head). Notifications are small, at most two at a time,
+and only for problems or real news. Buttons at the top of the screen take you to your Garden, Home or the
 Market, and every button in the bottom bar has a label.
 
 Each station is a ProximityPrompt in the world, and also a shortcut button at the bottom of

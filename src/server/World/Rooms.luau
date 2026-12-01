@@ -110,7 +110,7 @@ end
 function Rooms.bayWindow(parent: Instance)
 	local z0, z1 = 10, 18
 	local mid = (z0 + z1) / 2
-	part(parent, "BaySeatBase", Vector3.new(3.6, 2.5, z1 - z0), CFrame.new(32.2, 1.25, mid), Palette.Cream, Enum.Material.Plaster)
+	part(parent, "BaySeatBase", Vector3.new(3.3, 2.4, z1 - z0 - 0.3), CFrame.new(32.35, 1.2, mid), Palette.Cream, Enum.Material.Plaster)
 	part(parent, "BaySeat", Vector3.new(3.6, 0.3, z1 - z0 - 0.2), CFrame.new(32, 2.6, mid), Palette.Oak, Enum.Material.Wood)
 	part(parent, "BayCushion", Vector3.new(3.2, 0.5, z1 - z0 - 0.8), CFrame.new(32, 3, mid), Palette.Gingham, Enum.Material.Fabric)
 	ball(parent, "Pillow", Vector3.new(0.8, 1.4, 1.4), Vector3.new(33.3, 3.8, z0 + 1.5), Palette.Rose, Enum.Material.Fabric)
@@ -122,7 +122,7 @@ function Rooms.bayWindow(parent: Instance)
 	for _, corner in { b, c } do
 		part(parent, "BayMullion", Vector3.new(0.35, 8.5, 0.35), CFrame.new(corner.X, 6.75, corner.Z), FRAME, Enum.Material.Wood)
 	end
-	part(parent, "BayRoof", Vector3.new(4.4, 0.6, z1 - z0 + 0.8), CFrame.new(32.3, 11.3, mid), Palette.Walnut, Enum.Material.Wood)
+	part(parent, "BayRoof", Vector3.new(4.4, 0.6, z1 - z0 + 0.8), CFrame.new(32.3, 11.35, mid), Palette.Walnut, Enum.Material.Wood)
 	pottedPlant(parent, Vector3.new(32.6, 2.9, mid), 0.45)
 end
 
@@ -192,7 +192,7 @@ function furniture.Bookshelf(m)
 		part(m, "BookShelfBoard", Vector3.new(4.8, 0.2, 1.2), CFrame.new(x, y - 0.1, z + 0.15), Palette.Oak, Enum.Material.Wood)
 		for i = 0, 8 do
 			local h = 1.2 + ((i * 7 + row * 3) % 4) * 0.15
-			part(m, "Book", Vector3.new(0.4, h, 0.9), CFrame.new(x - 2.1 + i * 0.5, y + h / 2, z + 0.25), colors[((i + row) % #colors) + 1], Enum.Material.SmoothPlastic)
+			part(m, "Book", Vector3.new(0.4, h, 0.9), CFrame.new(x - 2.1 + i * 0.5, y + h / 2, z + 0.27), colors[((i + row) % #colors) + 1], Enum.Material.SmoothPlastic)
 		end
 	end
 end
@@ -255,7 +255,7 @@ function rooms.Loft(m)
 	local function rail(from: Vector3, to: Vector3)
 		Build.strand(m, "Rail", from + Vector3.new(0, top + 2.6, 0), to + Vector3.new(0, top + 2.6, 0), 0.3, Palette.LogDark, Enum.Material.Wood).CanCollide = true
 		local steps = math.floor((to - from).Magnitude / 1.2)
-		for i = 0, steps do
+		for i = 1, steps do -- the first post belongs to the railing before (no doubled corner)
 			local p = from:Lerp(to, i / steps)
 			part(m, "Baluster", Vector3.new(0.2, 2.6, 0.2), CFrame.new(p + Vector3.new(0, top + 1.3, 0)), Palette.Oak, Enum.Material.Wood)
 		end
@@ -281,10 +281,11 @@ end
 
 -- A glass sunroom café through the right-hand doorway.
 function rooms.Sunroom(m)
-	local x0, x1, z0, z1 = 30.5, 44, -8, 10
+	-- Stops short of the bay window (z 10 to 18) so the two never overlap.
+	local x0, x1, z0, z1 = 30.5, 44, -8, 8.5
 	local height = 12
 	part(m, "SunroomFloor", Vector3.new(x1 - x0, 0.4, z1 - z0), CFrame.new((x0 + x1) / 2, -0.1, (z0 + z1) / 2), Palette.Parchment, Enum.Material.Slate)
-	part(m, "SunroomBase", Vector3.new(x1 - x0 + 1, 1.2, z1 - z0 + 1), CFrame.new((x0 + x1) / 2 + 0.3, -0.5, (z0 + z1) / 2), Palette.Stone, Enum.Material.Cobblestone)
+	part(m, "SunroomBase", Vector3.new(x1 - x0 + 1, 1.2, z1 - z0 + 1), CFrame.new((x0 + x1) / 2 + 0.3, -0.55, (z0 + z1) / 2), Palette.Stone, Enum.Material.Cobblestone)
 	local corners = { Vector3.new(x0, 0, z0), Vector3.new(x1, 0, z0), Vector3.new(x1, 0, z1), Vector3.new(x0, 0, z1) }
 	for i = 1, 3 do
 		local a, b = corners[i], corners[i + 1]
@@ -299,7 +300,7 @@ function rooms.Sunroom(m)
 	local roof = part(m, "SunroomRoof", Vector3.new(x1 - x0 + 0.6, 0.2, z1 - z0 + 0.6), CFrame.new((x0 + x1) / 2, height + 0.1, (z0 + z1) / 2), GLASS, Enum.Material.Glass)
 	roof.Transparency = 0.6
 	for z = z0, z1, 3 do
-		part(m, "RoofBar", Vector3.new(x1 - x0 + 0.6, 0.3, 0.3), CFrame.new((x0 + x1) / 2, height + 0.25, z), FRAME, Enum.Material.Wood)
+		part(m, "RoofBar", Vector3.new(x1 - x0 + 1, 0.3, 0.3), CFrame.new((x0 + x1) / 2, height + 0.25, z), FRAME, Enum.Material.Wood)
 	end
 	-- Café tables and plants.
 	for _, z in { -3.5, 5 } do
@@ -308,7 +309,7 @@ function rooms.Sunroom(m)
 		chair(m, CFrame.lookAt(base + Vector3.new(0, 0, -2.5), base), Palette.Sage)
 		chair(m, CFrame.lookAt(base + Vector3.new(0, 0, 2.5), base), Palette.Rose)
 	end
-	for _, p in { Vector3.new(42.6, 0, -6.6), Vector3.new(42.6, 0, 8.6), Vector3.new(32, 0, -6.6) } do
+	for _, p in { Vector3.new(42.6, 0, -6.6), Vector3.new(42.6, 0, 7), Vector3.new(32, 0, -6.6) } do
 		pottedPlant(m, p, 1)
 	end
 	-- Fairy lights along the roof edge.
@@ -336,20 +337,26 @@ function rooms.TeaRoom(m)
 		part(m, "TeaRoomWall", Vector3.new(x1 - x0 + 1, height, 1), CFrame.new(midX - 0.5, height / 2, z), Palette.Cream, Enum.Material.Plaster)
 		part(m, "Wainscot", Vector3.new(x1 - x0, 4, 0.3), CFrame.new(midX, 2, z + (if z < midZ then 0.65 else -0.65)), Palette.Sage, Enum.Material.Wood)
 	end
-	part(m, "Wainscot", Vector3.new(0.3, 4, z1 - z0), CFrame.new(x0 + 0.15, 2, midZ), Palette.Sage, Enum.Material.Wood)
-	local window = cylinder(m, "RoundWindow", 0.3, 5, CFrame.new(x0 - 0.4, 7.5, midZ) * CFrame.Angles(math.rad(90), 0, math.rad(90)), Palette.Lavender, Enum.Material.Neon)
-	window.Transparency = 0.3
-	part(m, "Ceiling", Vector3.new(x1 - x0 + 1, 0.3, z1 - z0 + 1), CFrame.new(midX, height - 0.15, midZ), Palette.LogDark, Enum.Material.WoodPlanks)
+	part(m, "Wainscot", Vector3.new(0.3, 3.9, z1 - z0 - 0.7), CFrame.new(x0 + 0.15, 1.95, midZ), Palette.Sage, Enum.Material.Wood)
+	-- A round window, drawn on both faces of the end wall (outside and in).
+	for _, x in { x0 - 1.06, x0 + 0.06 } do
+		local window = cylinder(m, "RoundWindow", 0.1, 5, CFrame.new(x, 7.5, midZ) * CFrame.Angles(math.rad(90), 0, math.rad(90)), Palette.Lavender, Enum.Material.Neon)
+		window.Transparency = 0.3
+		local rim = cylinder(m, "RoundWindowRim", 0.06, 5.6, CFrame.new(x + (if x < x0 then 0.03 else -0.03), 7.5, midZ) * CFrame.Angles(math.rad(90), 0, math.rad(90)), Palette.Walnut, Enum.Material.Wood)
+		rim.CanCollide = false
+	end
+	-- Ceiling and roof stop at the cottage wall instead of poking through it.
+	part(m, "Ceiling", Vector3.new(x1 - x0 + 0.5, 0.3, z1 - z0 + 1), CFrame.new(midX - 0.25, height - 0.2, midZ), Palette.LogDark, Enum.Material.WoodPlanks)
 	-- Thatched roof: two wedges, ridge running along X (same trick as the cottage roof).
 	local roofDepth = (z1 - z0 + 4) / 2
 	for _, side in { -1, 1 } do
 		local wedge = Instance.new("WedgePart")
 		wedge.Name = "TeaRoomThatch"
 		wedge.Anchored = true
-		wedge.Size = Vector3.new(x1 - x0 + 3, 6, roofDepth)
+		wedge.Size = Vector3.new(x1 - x0 + 1.5, 6, roofDepth)
 		wedge.Color = Palette.Thatch
 		wedge.Material = Enum.Material.Grass
-		local cf = CFrame.new(midX - 0.5, height + 3, midZ + side * roofDepth / 2)
+		local cf = CFrame.new((x0 - 1.5 + x1) / 2, height + 3, midZ + side * roofDepth / 2)
 		wedge.CFrame = if side == 1 then cf * CFrame.Angles(0, math.rad(180), 0) else cf
 		wedge.Parent = m
 	end

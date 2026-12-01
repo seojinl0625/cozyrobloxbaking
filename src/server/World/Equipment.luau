@@ -100,7 +100,7 @@ local function buildPot(model: Model, at: CFrame, ownerId: number): (BasePart, P
 
 	local prompt = Build.station(belly, "Pot", "Mix batter", Palette.Moonglow, "Enchanted Mixing Pot")
 	prompt.MaxActivationDistance = 9
-	Build.quickKeys(prompt, "Choose a recipe")
+	Build.quickKey(prompt)
 	belly:SetAttribute("Owner", ownerId)
 	return liquid, liquidLight, swirl, prompt
 end
@@ -142,7 +142,7 @@ local function buildOven(model: Model, at: CFrame, ownerId: number): (BasePart, 
 
 	local prompt = Build.station(dome, "Oven", "Bake", Palette.Starlight, "Clay Oven")
 	prompt.MaxActivationDistance = 9
-	Build.quickKeys(prompt, "Open the ovens")
+	Build.quickKey(prompt)
 	dome:SetAttribute("Owner", ownerId)
 	local readyGlow = Build.sparkleEmitter(dome, Palette.Starlight, 0, "ReadyGlow")
 	return fire, fireLight, smoke, readyGlow, prompt
@@ -294,8 +294,8 @@ function Equipment.update(kit: Kit, view: View)
 	kit.status.Text = ("%s  ·  %s"):format(potText, ovenText)
 
 	-- What pressing E will do right now.
-	kit.potPrompt.ActionText = if view.pot == "Mixing" then "Stirring..." elseif view.pot == "Ready" then "Pour into oven" else "Mix batter"
-	kit.ovenPrompt.ActionText = if view.ready > 0 then "Collect treats" elseif view.pot == "Ready" then "Bake batter" elseif baking then "Baking..." else "Bake"
+	kit.potPrompt.ActionText = if view.pot == "Mixing" then "Stirring..." elseif view.pot == "Ready" then "Pour into oven" else "Choose a recipe"
+	kit.ovenPrompt.ActionText = if view.ready > 0 then "Collect treats" elseif view.pot == "Ready" then "Bake batter" elseif baking then "Baking..." elseif view.pot == "Mixing" then "Batter mixing..." else "Choose a recipe"
 
 	-- Countdown over the pot.
 	local pot = kit.potTimer

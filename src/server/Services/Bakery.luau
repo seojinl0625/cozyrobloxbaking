@@ -711,6 +711,38 @@ function actions.Quick(player, data, stationId, extra)
 	return handler(player, data, extra)
 end
 
+-- When E at a station needs the player to choose something first, the picker or tab
+-- to open instead of a quick action: an empty pot (or an idle oven with no batter)
+-- asks which recipe to mix; a garden with nothing ripe opens the seed list.
+function Bakery.needsChoice(player: Player, stationId: string): string?
+	local data = PlayerData.get(player)
+	if not data then
+		return nil
+	end
+	if stationId == "Pot" then
+		return if data.pot.recipeId then nil else "PickRecipe"
+	elseif stationId == "Oven" then
+		if data.pot.recipeId then
+			return nil -- pour it, or say it's still mixing
+		end
+		for slot = 1, Upgrades.ovenCount(data.upgrades) do
+			if data.ovens[tostring(slot)] then
+				return nil -- something is baking or ready to collect
+			end
+		end
+		return "PickRecipe"
+	elseif stationId == "Garden" then
+		for bed = 1, Upgrades.gardenBedCount(data.upgrades) do
+			local growing = data.garden[tostring(bed)]
+			if growing and os.time() >= growing.readyAt then
+				return nil
+			end
+		end
+		return "Garden"
+	end
+	return nil
+end
+
 -- Stations whose E key does a quick action (the rest just open their menu).
 Bakery.QuickStations = { Pot = true, Oven = true, Garden = true, Bed = true, Case = true }
 

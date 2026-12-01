@@ -110,6 +110,14 @@ end
 -- Gives a station a quick action: E (the station's own prompt) does the obvious next
 -- step right away (see Bakery's quick actions), and a second prompt on F opens the
 -- station's menu. Main reads the "Quick" attribute on the prompt.
+-- E only: the station's quick action (Services/Bakery quick.*). When there's a choice
+-- to make, such as which recipe to mix, the server opens a picker instead.
+function Build.quickKey(prompt: ProximityPrompt): ProximityPrompt
+	prompt:SetAttribute("Quick", true)
+	prompt.KeyboardKeyCode = Enum.KeyCode.E
+	return prompt
+end
+
 function Build.quickKeys(prompt: ProximityPrompt, menuText: string): ProximityPrompt
 	prompt:SetAttribute("Quick", true)
 	prompt.KeyboardKeyCode = Enum.KeyCode.E

@@ -90,7 +90,7 @@ function Showcase.build(parent: Instance, origin: CFrame, index: number): Model
 		ghost(ball(model, "Scallop", Vector3.new(0.7, 0.45, 0.2), at * CFrame.new(-WIDTH / 2 + 0.42 + i * 0.74, BASE_HEIGHT - 0.4, -DEPTH / 2 - 0.12), Palette.PinkIcing))
 	end
 	-- A cream lining on the floor of the case, just inside the frame.
-	ghost(part(model, "Lining", Vector3.new(WIDTH - 0.4, 0.04, DEPTH - 0.4), at * CFrame.new(0, BASE_HEIGHT - 0.02, 0.05), Palette.Frosting, Enum.Material.Fabric))
+	ghost(part(model, "Lining", Vector3.new(WIDTH - 0.4, 0.04, DEPTH - 0.4), at * CFrame.new(0, BASE_HEIGHT + 0.02, 0.05), Palette.Frosting, Enum.Material.Fabric))
 
 	-- Gilt frame: four corner posts and rails round the top.
 	local frontZ, backZ = -DEPTH / 2 + 0.9, DEPTH / 2 - 0.06

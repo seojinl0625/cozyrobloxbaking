@@ -45,7 +45,7 @@ local NOOK_Z = { -12, -1 }
 -- Openings in the side walls (z range along the wall, y range). The bay window is
 -- always there; the doorways lead to rooms bought in the shop (see Config/Shop) and
 -- are closed by a locked door until then.
-type Opening = { z0: number, z1: number, y0: number, y1: number }
+type Opening = { z0: number, z1: number, y0: number, y1: number, glass: boolean? }
 local RIGHT_OPENINGS: { Opening } = {
 	{ z0 = -4, z1 = 6, y0 = 0, y1 = 10 }, -- Sunroom doorway
 	{ z0 = 10, z1 = 18, y0 = 2.5, y1 = 11 }, -- bay window
@@ -53,6 +53,10 @@ local RIGHT_OPENINGS: { Opening } = {
 local LEFT_OPENINGS: { Opening } = {
 	{ z0 = 8, z1 = 16, y0 = 0, y1 = 10 }, -- Tea Room doorway
 }
+-- Glazed windows: x positions on the front wall (either side of the door) and the
+-- back wall (either side of the chimney).
+local FRONT_WINDOWS = { -14, 14 }
+local BACK_WINDOWS = { -10, 10 }
 local LOG_DIAMETER = 1.4
 local LOG_STEP = 1.3
 
@@ -275,33 +279,28 @@ end
 local function timberFrame(bakery: Model, halfW: number, halfD: number)
 	local beam = Palette.Walnut
 	local y = WALL_HEIGHT / 2
-	for _, x in { -halfW, -halfW / 2, -5.5, 5.5, halfW / 2, halfW } do
+	-- Beams stand clear of every doorway and window.
+	for _, x in { -halfW, -21, -8, 8, 21, halfW } do
 		part(bakery, "Beam", Vector3.new(1, WALL_HEIGHT, 0.4), CFrame.new(x, y, halfD + 0.7), beam, Enum.Material.Wood)
 	end
-	for _, z in { -halfD, 0, halfD } do
+	for _, z in { -halfD, -12, halfD } do
 		part(bakery, "Beam", Vector3.new(0.4, WALL_HEIGHT, 1), CFrame.new(-halfW - 0.7, y, z), beam, Enum.Material.Wood)
 		part(bakery, "Beam", Vector3.new(0.4, WALL_HEIGHT, 1), CFrame.new(halfW + 0.7, y, z), beam, Enum.Material.Wood)
 	end
-	part(bakery, "Rail", Vector3.new(ROOM_WIDTH + 1, 0.8, 0.4), CFrame.new(0, WALL_HEIGHT - 0.5, halfD + 0.7), beam, Enum.Material.Wood)
-	-- Round windows that glow from inside.
-	for _, x in { -14, 14 } do
-		local window = part(bakery, "RoundWindow", Vector3.new(0.4, 5, 5), CFrame.new(x, 9, halfD + 0.6) * CFrame.Angles(0, math.rad(90), 0), Palette.Bulb, Enum.Material.Neon)
-		window.Shape = Enum.PartType.Cylinder
-		window.Transparency = 0.25
-		local frame = part(bakery, "WindowFrame", Vector3.new(0.3, 5.8, 5.8), CFrame.new(x, 9, halfD + 0.5) * CFrame.Angles(0, math.rad(90), 0), beam, Enum.Material.Wood)
-		frame.Shape = Enum.PartType.Cylinder
-		-- Flower box under each window.
+	part(bakery, "Rail", Vector3.new(ROOM_WIDTH + 1, 0.8, 0.5), CFrame.new(0, WALL_HEIGHT - 0.5, halfD + 0.7), beam, Enum.Material.Wood)
+	-- A flower box under each front window (the windows are cut into the wall).
+	for _, x in FRONT_WINDOWS do
 		part(bakery, "FlowerBox", Vector3.new(6, 1, 1.2), CFrame.new(x, 5.8, halfD + 1.2), Palette.Sage, Enum.Material.Wood)
 		for i = 0, 4 do
 			ball(bakery, "BoxFlower", Vector3.new(0.7, 0.7, 0.7), Vector3.new(x - 2.4 + i * 1.2, 6.6, halfD + 1.2), if i % 2 == 0 then Palette.Rose else Palette.Lavender)
 		end
 	end
 	-- The front door stands open and welcoming.
-	local door = part(bakery, "Door", Vector3.new(0.6, 11.5, 5), CFrame.new(-5.2, 5.75, halfD + 3), Palette.Rose, Enum.Material.Wood)
+	local door = part(bakery, "Door", Vector3.new(0.6, 11.5, 5), CFrame.new(-DOOR_WIDTH / 2 - 0.6, 5.75, halfD + 3.2), Palette.Rose, Enum.Material.Wood)
 	ball(bakery, "Knob", Vector3.new(0.5, 0.5, 0.5), door.Position + Vector3.new(0.5, 0, 1.6), Palette.Gilt, Enum.Material.Metal)
 end
 
-local function buildGarden(bakery: Model, origin: Vector3, houseX: number, yardFenceZ: number)
+local function buildGarden(bakery: Model, origin: Vector3, houseX: number, backZ: number, yardFenceZ: number)
 	-- Eight raised beds (as many as the New Garden Bed upgrade allows), a picket fence
 	-- and a sign post (the station). Each bed's soil is its own little station: the
 	-- crop growing there is drawn on it by Services/Plots (see World/Crops), and E
@@ -343,24 +342,26 @@ local function buildGarden(bakery: Model, origin: Vector3, houseX: number, yardF
 	end
 	local x0, z0 = origin.X - 4, origin.Z - 5
 	local x1, z1 = origin.X + 25, origin.Z + 14
-	-- One joined-up fence: from the cottage wall along the back of the garden, down
-	-- the far side to meet the front yard fence, plus a low fence in front of the beds
-	-- with a gap by the sign to walk in.
+	-- The yard fence on this side leaves the cottage wall behind the Sunroom and bay
+	-- window (so it never cuts through them), runs out past the garden and down the
+	-- far side to meet the front fence. The garden has its own fence along the back
+	-- and front of the beds, with a gap by the sign to walk in.
 	local function fence(from: Vector3, to: Vector3)
 		Village.picketFence(bakery, from, to)
 	end
-	fence(Vector3.new(houseX, 0, z0), Vector3.new(x1, 0, z0))
-	fence(Vector3.new(x1, 0, z0), Vector3.new(x1, 0, yardFenceZ))
+	fence(Vector3.new(houseX, 0, backZ), Vector3.new(x1, 0, backZ))
+	fence(Vector3.new(x1, 0, backZ), Vector3.new(x1, 0, yardFenceZ))
+	fence(Vector3.new(x0, 0, z0), Vector3.new(x1, 0, z0))
 	fence(Vector3.new(x1, 0, z1), Vector3.new(x0 + 6, 0, z1))
-	-- Corner posts where fences meet.
-	for _, corner in { Vector3.new(houseX, 0, z0), Vector3.new(x1, 0, z0), Vector3.new(x1, 0, z1), Vector3.new(x1, 0, yardFenceZ) } do
+	-- Posts where fences meet or end.
+	for _, corner in { Vector3.new(houseX, 0, backZ), Vector3.new(x1, 0, backZ), Vector3.new(x0, 0, z0), Vector3.new(x1, 0, z0), Vector3.new(x1, 0, z1), Vector3.new(x1, 0, yardFenceZ) } do
 		part(bakery, "FencePost", Vector3.new(0.8, 3, 0.8), CFrame.new(corner + Vector3.new(0, 1.5, 0)), Palette.Cream, Enum.Material.Wood)
 	end
 
 	local post = part(bakery, "GardenSign", Vector3.new(4, 2.4, 0.4), CFrame.new(x0 + 2.5, 3.6, z1 + 0.4), Palette.Walnut, Enum.Material.Wood)
 	part(bakery, "SignPost", Vector3.new(0.5, 3, 0.5), CFrame.new(x0 + 2.5, 1.5, z1 + 0.4), Palette.Walnut, Enum.Material.Wood)
 	sign(post, Enum.NormalId.Back, "Garden", { "plant & harvest" }, Palette.Butter)
-	Build.quickKeys(station(post, "Garden", "Harvest ripe crops", Palette.Moonglow), "Plant seeds")
+	Build.quickKey(station(post, "Garden", "Harvest ripe crops", Palette.Moonglow))
 end
 
 -- A little chalk sandwich board by the front path that says Open! or Closed for the
@@ -445,79 +446,65 @@ local function wallPieces(from: number, to: number, height: number, openings: { 
 	return pieces
 end
 
--- A side wall (cream plaster outside, logs inside) with openings cut into it, and a
--- dark log frame around each opening.
-local function sideWall(bakery: Model, side: number, halfW: number, halfD: number, openings: { Opening })
-	local x = side * halfW
+-- One wall of the cottage (cream plaster outside, logs inside) with real openings cut
+-- through it, and a dark log frame around each opening. `frame` sits at the middle of
+-- the wall at floor level, with X running along the wall and +Z pointing out of the
+-- house; an opening's z0/z1 are positions along that X. Frames stick out a little past
+-- the plaster on every side so no two faces ever sit in the same plane (that's what
+-- made the old openings flicker). Openings marked `glass` get a glazed window.
+local function cutWall(bakery: Model, name: string, frame: CFrame, halfLength: number, openings: { Opening })
 	local inset = 0.5 + LOG_DIAMETER * 0.4
-	for _, piece in wallPieces(-halfD, halfD, WALL_HEIGHT, openings) do
+	for _, piece in wallPieces(-halfLength, halfLength, WALL_HEIGHT, openings) do
 		local u0, u1, v0, v1 = piece[1], piece[2], piece[3], piece[4]
-		part(bakery, if side < 0 then "LeftWall" else "RightWall", Vector3.new(1, v1 - v0, u1 - u0), CFrame.new(x, (v0 + v1) / 2, (u0 + u1) / 2), Palette.Cream, Enum.Material.Plaster)
-		local a, b = math.max(u0, -halfD + 0.5), math.min(u1, halfD - 0.5)
+		part(bakery, name, Vector3.new(u1 - u0, v1 - v0, 1), frame * CFrame.new((u0 + u1) / 2, (v0 + v1) / 2, 0), Palette.Cream, Enum.Material.Plaster)
+		local a, b = math.max(u0, -halfLength + 0.5), math.min(u1, halfLength - 0.5)
 		local course = 0
 		local y = LOG_DIAMETER / 2
-		while y < WALL_HEIGHT do
+		while y < WALL_HEIGHT and b > a do
 			course += 1
 			if y - LOG_DIAMETER / 2 >= v0 - 0.01 and y + LOG_DIAMETER / 2 <= v1 + 0.2 then
 				local color = if course % 2 == 0 then Palette.Honey else Palette.Oak
-				Build.log(bakery, "Log", b - a, LOG_DIAMETER, CFrame.new(side * (halfW - inset), y, (a + b) / 2) * CFrame.Angles(0, math.rad(90), 0), color)
+				Build.log(bakery, "Log", b - a, LOG_DIAMETER, frame * CFrame.new((a + b) / 2, y, -inset), color)
 			end
 			y += LOG_STEP
 		end
 	end
+	local depth, out = 2.5, -0.55 -- frames run from in front of the logs to 0.2 past the plaster
 	for _, o in openings do
-		for _, z in { o.z0 - 0.4, o.z1 + 0.4 } do
-			part(bakery, "OpeningPost", Vector3.new(1.8, o.y1 - o.y0, 0.8), CFrame.new(x - side * 0.4, (o.y0 + o.y1) / 2, z), Palette.LogDark, Enum.Material.Wood)
+		local height = o.y1 - o.y0
+		for _, u in { o.z0 - 0.35, o.z1 + 0.35 } do
+			part(bakery, "OpeningPost", Vector3.new(0.9, height, depth), frame * CFrame.new(u, (o.y0 + o.y1) / 2, out), Palette.LogDark, Enum.Material.Wood)
 		end
-		part(bakery, "OpeningHeader", Vector3.new(1.8, 0.8, o.z1 - o.z0 + 1.6), CFrame.new(x - side * 0.4, o.y1, (o.z0 + o.z1) / 2), Palette.LogDark, Enum.Material.Wood)
+		-- Tall enough to cover the gap up to the next whole log above the opening.
+		part(bakery, "OpeningHeader", Vector3.new(o.z1 - o.z0 + 1.8, 1.4, depth + 0.1), frame * CFrame.new((o.z0 + o.z1) / 2, o.y1 + 0.3, out), Palette.LogDark, Enum.Material.Wood)
 		if o.y0 > 0 then
-			part(bakery, "OpeningSill", Vector3.new(1.8, 0.4, o.z1 - o.z0 + 1.6), CFrame.new(x - side * 0.4, o.y0, (o.z0 + o.z1) / 2), Palette.LogDark, Enum.Material.Wood)
+			part(bakery, "OpeningSill", Vector3.new(o.z1 - o.z0 + 1.8, 0.4, depth + 0.5), frame * CFrame.new((o.z0 + o.z1) / 2, o.y0, out + 0.2), Palette.LogDark, Enum.Material.Wood)
+		end
+		if o.glass then
+			local mid = frame * CFrame.new((o.z0 + o.z1) / 2, (o.y0 + o.y1) / 2, 0)
+			local pane = part(bakery, "WindowGlass", Vector3.new(o.z1 - o.z0 - 0.2, height - 0.6, 0.15), mid, Palette.Moonglow, Enum.Material.Glass)
+			pane.Transparency = 0.55
+			-- A little cross of glazing bars on both sides of the glass.
+			for _, side in { -0.15, 0.15 } do
+				ghost(part(bakery, "GlazingBar", Vector3.new(0.2, height - 0.6, 0.12), mid * CFrame.new(0, 0, side), Palette.Frosting, Enum.Material.Wood))
+				ghost(part(bakery, "GlazingBar", Vector3.new(o.z1 - o.z0 - 0.2, 0.2, 0.14), mid * CFrame.new(0, 0, side), Palette.Frosting, Enum.Material.Wood))
+			end
 		end
 	end
 end
 
+-- Thick log posts in the four inside corners (the log courses are laid by cutWall).
 local function logWalls(bakery: Model, halfW: number, halfD: number)
-	local diameter = 1.4
-	local step = 1.3
-	local inset = 0.5 + diameter * 0.4 -- log centres sit just inside the plaster
-	local sideWidth = (ROOM_WIDTH - DOOR_WIDTH) / 2
-	local course = 0
-	local y = diameter / 2
-	while y < WALL_HEIGHT do
-		course += 1
-		local color = if course % 2 == 0 then Palette.Honey else Palette.Oak
-		Build.log(bakery, "Log", ROOM_WIDTH - 1, diameter, CFrame.new(0, y, -halfD + inset), color)
-		for _, side in { -1, 1 } do
-			Build.log(bakery, "Log", sideWidth - 0.5, diameter, CFrame.new(side * (halfW - sideWidth / 2), y, halfD - inset), color)
-		end
-		if y > DOOR_HEIGHT then
-			Build.log(bakery, "Log", DOOR_WIDTH + 0.5, diameter, CFrame.new(0, y, halfD - inset), color)
-		end
-		y += step
-	end
-	-- Thick corner posts and a frame around the doorway.
 	for _, x in { -halfW + 1.2, halfW - 1.2 } do
 		for _, z in { -halfD + 1.2, halfD - 1.2 } do
 			cylinder(bakery, "CornerPost", WALL_HEIGHT, 2, Vector3.new(x, WALL_HEIGHT / 2, z), Palette.LogDark, Enum.Material.Wood)
 		end
 	end
-	for _, x in { -DOOR_WIDTH / 2 - 0.4, DOOR_WIDTH / 2 + 0.4 } do
-		part(bakery, "DoorPost", Vector3.new(0.8, DOOR_HEIGHT, 1.6), CFrame.new(x, DOOR_HEIGHT / 2, halfD - 1), Palette.LogDark, Enum.Material.Wood)
-	end
-	part(bakery, "DoorHeader", Vector3.new(DOOR_WIDTH + 1.6, 0.8, 1.6), CFrame.new(0, DOOR_HEIGHT, halfD - 1), Palette.LogDark, Enum.Material.Wood)
 end
 
 -- A little square window high on the back wall, twilight outside, gingham curtains.
 local function cabinWindow(bakery: Model, x: number, halfD: number)
 	local z = -halfD + 1.9 -- just in front of the log wall
-	local pane = part(bakery, "WindowPane", Vector3.new(4, 3.4, 0.1), CFrame.new(x, 11, z), Palette.Lavender, Enum.Material.Neon)
-	pane.Transparency = 0.35
-	for _, offset in { Vector3.new(0, 1.8, 0), Vector3.new(0, -1.8, 0) } do
-		part(bakery, "WindowFrame", Vector3.new(4.6, 0.3, 0.4), CFrame.new(Vector3.new(x, 11, z + 0.1) + offset), Palette.LogDark, Enum.Material.Wood)
-	end
-	for _, offset in { -2.15, 0, 2.15 } do
-		part(bakery, "WindowFrame", Vector3.new(0.3, 3.4, 0.4), CFrame.new(x + offset, 11, z + 0.1), Palette.LogDark, Enum.Material.Wood)
-	end
 	part(bakery, "WindowSill", Vector3.new(5.4, 0.3, 1.2), CFrame.new(x, 9.1, z + 0.5), Palette.Oak, Enum.Material.Wood)
 	for _, side in { -1, 1 } do
 		local curtain = part(bakery, "Curtain", Vector3.new(1.3, 4.2, 0.15), CFrame.new(x + side * 2.6, 10.8, z + 0.5), Palette.Gingham, Enum.Material.Fabric)
@@ -634,7 +621,7 @@ local function fairyLights(bakery: Model, halfW: number, rafterZ: { number }, ra
 end
 
 local function rafters(bakery: Model, halfW: number, halfD: number): ({ number }, number)
-	part(bakery, "Ceiling", Vector3.new(ROOM_WIDTH, 0.2, ROOM_DEPTH), CFrame.new(0, WALL_HEIGHT - 0.1, 0), Palette.LogDark, Enum.Material.WoodPlanks)
+	part(bakery, "Ceiling", Vector3.new(ROOM_WIDTH, 0.2, ROOM_DEPTH), CFrame.new(0, WALL_HEIGHT - 0.15, 0), Palette.LogDark, Enum.Material.WoodPlanks)
 	local zs = {}
 	local diameter = 1.2
 	local y = WALL_HEIGHT - 0.2 - diameter / 2
@@ -706,15 +693,28 @@ function BuildBakery.buildCottage(): Model
 	part(bakery, "Floor", Vector3.new(ROOM_WIDTH, 1, ROOM_DEPTH), CFrame.new(0, -0.4, 0), Palette.Oak, Enum.Material.WoodPlanks)
 
 	-- Outside: cream plaster walls and a dark timber frame. Inside: the log cabin.
-	local wallY = WALL_HEIGHT / 2
-	part(bakery, "BackWall", Vector3.new(ROOM_WIDTH, WALL_HEIGHT, 1), CFrame.new(0, wallY, -halfD), Palette.Cream, Enum.Material.Plaster)
-	sideWall(bakery, -1, halfW, halfD, LEFT_OPENINGS)
-	sideWall(bakery, 1, halfW, halfD, RIGHT_OPENINGS)
-	local sideWidth = (ROOM_WIDTH - DOOR_WIDTH) / 2
-	part(bakery, "FrontWallL", Vector3.new(sideWidth, WALL_HEIGHT, 1), CFrame.new(-halfW + sideWidth / 2, wallY, halfD), Palette.Cream, Enum.Material.Plaster)
-	part(bakery, "FrontWallR", Vector3.new(sideWidth, WALL_HEIGHT, 1), CFrame.new(halfW - sideWidth / 2, wallY, halfD), Palette.Cream, Enum.Material.Plaster)
-	local lintelHeight = WALL_HEIGHT - DOOR_HEIGHT
-	part(bakery, "DoorLintel", Vector3.new(DOOR_WIDTH, lintelHeight, 1), CFrame.new(0, WALL_HEIGHT - lintelHeight / 2, halfD), Palette.Cream, Enum.Material.Plaster)
+	-- Front: the doorway and two glazed windows. Back: two small glazed windows.
+	local front: { Opening } = { { z0 = -DOOR_WIDTH / 2, z1 = DOOR_WIDTH / 2, y0 = 0, y1 = DOOR_HEIGHT } }
+	for _, x in FRONT_WINDOWS do
+		table.insert(front, { z0 = x - 2.5, z1 = x + 2.5, y0 = 6.5, y1 = 11.5, glass = true })
+	end
+	local back: { Opening } = {}
+	for _, x in BACK_WINDOWS do
+		-- The back wall's X runs the other way (it faces -Z), so flip positions.
+		table.insert(back, { z0 = -x - 2, z1 = -x + 2, y0 = 9.25, y1 = 12.75, glass = true })
+	end
+	local function alongZ(openings: { Opening }, flip: boolean): { Opening }
+		local result = {}
+		for _, o in openings do
+			table.insert(result, if flip then { z0 = -o.z1, z1 = -o.z0, y0 = o.y0, y1 = o.y1, glass = o.glass } else o)
+		end
+		return result
+	end
+	cutWall(bakery, "FrontWall", CFrame.new(0, 0, halfD), halfW, front)
+	cutWall(bakery, "BackWall", CFrame.new(0, 0, -halfD) * CFrame.Angles(0, math.pi, 0), halfW, back)
+	-- Right wall: X runs towards -Z. Left wall: X runs towards +Z.
+	cutWall(bakery, "RightWall", CFrame.new(halfW, 0, 0) * CFrame.Angles(0, math.rad(90), 0), halfD, alongZ(RIGHT_OPENINGS, true))
+	cutWall(bakery, "LeftWall", CFrame.new(-halfW, 0, 0) * CFrame.Angles(0, math.rad(-90), 0), halfD, alongZ(LEFT_OPENINGS, false))
 	timberFrame(bakery, halfW, halfD)
 	buildRoof(bakery, halfD)
 	ownerSign(bakery, halfD)
@@ -787,7 +787,7 @@ function BuildBakery.buildCottage(): Model
 
 	-- Outside: the garden, a front yard down to the lane, toadstools and trees.
 	-- (The wishing well is in the town market now.)
-	buildGarden(bakery, Vector3.new(halfW + 10, 0, halfD - 6), halfW + 0.5, Village.yardFenceZ(ROW_OFFSET))
+	buildGarden(bakery, Vector3.new(halfW + 10, 0, halfD - 6), halfW + 0.5, -11, Village.yardFenceZ(ROW_OFFSET))
 	Village.frontYard(bakery, halfW, halfD, ROW_OFFSET)
 	openSign(bakery, CFrame.new(7, 0, halfD + 5))
 	toadstool(bakery, Vector3.new(-42, 0, 36), 1.6, Palette.Toadstool)

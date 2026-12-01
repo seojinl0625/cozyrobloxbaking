@@ -202,6 +202,41 @@ local function bubble(customer: Customer): (TextLabel, Frame)
 	return text, bar
 end
 
+-- "+12 ✨" floats up over a customer when they pay (instead of a notification).
+local function coinPop(customer: Customer, amount: number)
+	local root = customer.model.PrimaryPart
+	if not root then
+		return
+	end
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "CoinPop"
+	gui.Size = UDim2.fromOffset(90, 28)
+	gui.StudsOffset = Vector3.new(0, 5.5, 0)
+	gui.AlwaysOnTop = true
+	gui.LightInfluence = 0
+	gui.MaxDistance = 60
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.FredokaOne
+	label.TextSize = 20
+	label.TextColor3 = Palette.Butter
+	label.TextStrokeColor3 = Palette.NightInk
+	label.TextStrokeTransparency = 0.3
+	label.Text = ("+%d %s"):format(amount, Constants.CurrencyIcon)
+	label.Parent = gui
+	gui.Parent = root
+	task.spawn(function()
+		for i = 1, 15 do
+			task.wait(0.07)
+			gui.StudsOffset = Vector3.new(0, 5.5 + i * 0.12, 0)
+			label.TextTransparency = math.max(0, (i - 8) / 7)
+			label.TextStrokeTransparency = 0.3 + 0.7 * label.TextTransparency
+		end
+		gui:Destroy()
+	end)
+end
+
 -- Pays the owner for one treat the customer already has in hand.
 local function payFor(customer: Customer, data: Data, recipe: Recipes.Recipe, enchanted: boolean): string
 	local bonus = if customer.vip then VIP_BONUS else CUSTOMER_BONUS
@@ -211,6 +246,7 @@ local function payFor(customer: Customer, data: Data, recipe: Recipes.Recipe, en
 	data.stats.sold += 1
 	data.stats.earned += price + tip
 	PlayerData.changed(customer.player)
+	coinPop(customer, price + tip)
 	local tipText = if tip > 0 then (" (+%d tip)"):format(tip) else ""
 	local who = if customer.vip then "VIP " .. customer.visitor.name else customer.visitor.name
 	return ("%s %s paid %d %s%s for %s %s"):format(customer.visitor.icon, who, price, Constants.CurrencyIcon, tipText, recipe.icon, recipe.name)
@@ -332,8 +368,7 @@ local function browseShowcases(customer: Customer, origin: CFrame, state: State)
 		return true
 	end
 	face(customer, (origin * CFrame.new(0, 0, 0)).Position)
-	local message = payFor(customer, data, recipe, item.enchanted == true)
-	say(customer.player, message .. " (picked from your showcase)")
+	payFor(customer, data, recipe, item.enchanted == true) -- the "+N" pop shows it, no notification
 	customer.served = true
 	local thanks = bubble(customer)
 	local thanksTrack = thanks.Parent and thanks.Parent:FindFirstChildWhichIsA("Frame")
@@ -420,12 +455,17 @@ local function visit(player: Player, plot: Model, state: State, spot: number)
 			return
 		end
 		local ok, message = pay(customer)
-		say(player, message)
+		if not ok then
+			say(player, message) -- only say something when it didn't work
+		end
 		if ok then
 			customer.served = true
 		end
 	end)
-	say(player, ("%s%s %s is at your counter and would like %s %s."):format(if vip then "⭐ VIP " else "", visitor.icon, visitor.name, recipe.icon, recipe.name))
+	-- Only VIPs get a notification (they're in a hurry); everyone else has their bubble.
+	if vip then
+		say(player, ("⭐ VIP %s %s wants %s %s, quick!"):format(visitor.icon, visitor.name, recipe.icon, recipe.name))
+	end
 
 	local waited = 0
 	local cashierTried = 0
@@ -436,10 +476,9 @@ local function visit(player: Player, plot: Model, state: State, spot: number)
 		local latest = PlayerData.get(player)
 		if latest and latest.workers.Cashier and waited >= 3 and waited - cashierTried >= 3 then
 			cashierTried = waited
-			local ok, message = pay(customer)
+			local ok = pay(customer)
 			if ok then
 				customer.served = true
-				say(player, ("🛎️ %s served them: %s"):format(Workers.ById.Cashier.name, message))
 				Plots.workerSays(player, "Cashier", "Served " .. visitor.name .. " 🛎️")
 			end
 		end

@@ -15,6 +15,17 @@ local stateEvent = remotes:WaitForChild("State") :: RemoteEvent
 local openPanel = remotes:WaitForChild("OpenPanel") :: RemoteEvent
 local notify = remotes:WaitForChild("Notify") :: RemoteEvent
 
+-- Actions whose good news is worth a note. Everything else shows its result in the
+-- world or in the open tab, so only a problem gets a note.
+local ANNOUNCE = {
+	HireWorker = true,
+	LearnRecipe = true,
+	BuyItem = true,
+	BuyUpgrade = true,
+	GrantWish = true,
+	BuyMarket = true,
+}
+
 local function request(action: string, a: any?, b: any?)
 	task.spawn(function()
 		local ok, success, message = pcall(function()
@@ -24,7 +35,7 @@ local function request(action: string, a: any?, b: any?)
 			return
 		elseif not ok then
 			BakeryUI.toast("Couldn't reach the bakery, try again")
-		elseif message then
+		elseif message and (not success or ANNOUNCE[action] or message:find(Constants.EnchantedIcon, 1, true)) then
 			BakeryUI.toast(message)
 		elseif not success then
 			BakeryUI.toast("That didn't work")
@@ -44,6 +55,8 @@ end)
 openPanel.OnClientEvent:Connect(function(panelId: string, stallId: string?)
 	if panelId == "Market" then
 		BakeryUI.openMarket(stallId)
+	elseif panelId == "PickRecipe" then
+		BakeryUI.pickRecipe()
 	else
 		BakeryUI.open(panelId)
 	end

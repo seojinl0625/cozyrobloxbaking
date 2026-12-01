@@ -151,9 +151,18 @@ local function hookPrompt(prompt: Instance)
 				return
 			end
 		end
+		if prompt:GetAttribute("Quick") == true and stationId then
+			local choice = Bakery.needsChoice(player, stationId :: string)
+			if choice then
+				openPanel:FireClient(player, choice)
+				return
+			end
+		end
 		if (prompt:GetAttribute("Quick") == true or stationId == "Bed") and Bakery.QuickStations[stationId :: string] then
 			local ok, message = Bakery.handle(player, "Quick", stationId, holder:GetAttribute("GardenBed") or holder:GetAttribute("CaseIndex"))
-			if message then
+			-- Successes show in the world (sparkles, the oven, the case); only speak up when
+			-- something didn't work, or for an Enchanted bake.
+			if message and (not ok or message:find(Constants.EnchantedIcon, 1, true)) then
 				notify:FireClient(player, message)
 			end
 			if ok then
@@ -182,8 +191,8 @@ Plots.start(plotModels)
 Customers.start(notify)
 DayNight.onChanged(function(isNight)
 	local message = if isNight
-		then "🌙 Night falls over the hollow. The shop is closed until morning, but your garden keeps growing and you can decorate."
-		else "☀️ Good morning! The shop is open and visitors are on their way."
+		then "🌙 Night: the shop is closed. Tend the garden or decorate."
+		else "☀️ Morning: the shop is open!"
 	for _, player in Players:GetPlayers() do
 		notify:FireClient(player, message)
 	end

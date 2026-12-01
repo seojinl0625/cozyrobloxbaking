@@ -1131,7 +1131,7 @@ local function buildNotifications()
 	notifyStack.BackgroundTransparency = 1
 	notifyStack.AnchorPoint = Vector2.new(1, 1)
 	notifyStack.Position = UDim2.new(1, -16, 1, -86)
-	notifyStack.Size = UDim2.fromOffset(300, 400)
+	notifyStack.Size = UDim2.fromOffset(260, 110)
 	notifyStack.Parent = gui
 	local layout = Instance.new("UIListLayout")
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
@@ -1141,71 +1141,73 @@ local function buildNotifications()
 end
 
 local notifyCount = 0
-local function pushNotification(title: string, message: string, icon: string, duration: number)
+local MAX_NOTES = 2 -- at most two small notes on screen at once
+local recentNotes: { [string]: number } = {} -- message -> when it was last shown
+local function pushNotification(_title: string, message: string, icon: string, duration: number)
+	-- The same message again within a few seconds is dropped instead of stacking up.
+	local now = os.clock()
+	if recentNotes[message] and now - recentNotes[message] < 6 then
+		return
+	end
+	recentNotes[message] = now
 	notifyCount += 1
-	-- Keep at most four on screen.
 	local cards = {}
 	for _, child in notifyStack:GetChildren() do
 		if child:IsA("Frame") then
 			table.insert(cards, child)
 		end
 	end
-	if #cards >= 4 then
-		table.sort(cards, function(a, b)
-			return a.LayoutOrder < b.LayoutOrder
-		end)
-		cards[1]:Destroy()
+	table.sort(cards, function(a, b)
+		return a.LayoutOrder < b.LayoutOrder
+	end)
+	while #cards >= MAX_NOTES do
+		table.remove(cards, 1):Destroy()
 	end
 
 	local slot = Instance.new("Frame") -- fixed-size slot in the stack; the card slides inside it
 	slot.Name = "Notification"
 	slot.LayoutOrder = notifyCount
 	slot.BackgroundTransparency = 1
-	slot.Size = UDim2.new(1, 0, 0, 70)
+	slot.Size = UDim2.new(1, 0, 0, 46)
 	slot.Parent = notifyStack
 
 	local card = Instance.new("Frame")
 	card.BackgroundColor3 = Palette.Twilight
+	card.BackgroundTransparency = 0.08
 	card.Size = UDim2.fromScale(1, 1)
 	card.Position = UDim2.fromScale(1.2, 0)
 	card.ClipsDescendants = true
-	Widgets.corner(card, 12)
-	Widgets.stroke(card, Palette.Gilt, 2)
+	Widgets.corner(card, 10)
+	Widgets.stroke(card, Palette.Gilt, 1.5)
 	card.Parent = slot
 
-	Widgets.label(card, icon, 26, {
+	Widgets.label(card, icon, 20, {
 		Font = Enum.Font.SourceSans,
 		TextXAlignment = Enum.TextXAlignment.Center,
-		Size = UDim2.fromOffset(48, 64),
+		Size = UDim2.fromOffset(36, 46),
 	}).TextYAlignment = Enum.TextYAlignment.Center
-	Widgets.label(card, title, 16, {
-		Font = Widgets.HeadingFont,
-		TextColor3 = Palette.Starlight,
-		Position = UDim2.fromOffset(50, 8),
-		Size = UDim2.new(1, -60, 0, 20),
-		TextTruncate = Enum.TextTruncate.AtEnd,
-	})
 	Widgets.label(card, message, 13, {
 		TextColor3 = Palette.Moonglow,
-		Position = UDim2.fromOffset(50, 28),
-		Size = UDim2.new(1, -60, 0, 34),
-		TextYAlignment = Enum.TextYAlignment.Top,
+		Position = UDim2.fromOffset(38, 4),
+		Size = UDim2.new(1, -46, 1, -8),
+		TextYAlignment = Enum.TextYAlignment.Center,
+		TextTruncate = Enum.TextTruncate.AtEnd,
 	})
 	local timer = Instance.new("Frame")
 	timer.BorderSizePixel = 0
 	timer.BackgroundColor3 = Palette.Gilt
 	timer.AnchorPoint = Vector2.new(0, 1)
 	timer.Position = UDim2.fromScale(0, 1)
-	timer.Size = UDim2.new(1, 0, 0, 3)
+	timer.Size = UDim2.new(1, 0, 0, 2)
 	timer.Parent = card
 
-	TweenService:Create(card, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Position = UDim2.fromScale(0, 0) }):Play()
-	TweenService:Create(timer, TweenInfo.new(duration, Enum.EasingStyle.Linear), { Size = UDim2.new(0, 0, 0, 3) }):Play()
+	TweenService:Create(card, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Position = UDim2.fromScale(0, 0) }):Play()
+	TweenService:Create(timer, TweenInfo.new(duration, Enum.EasingStyle.Linear), { Size = UDim2.new(0, 0, 0, 2) }):Play()
 	task.delay(duration, function()
 		if not slot.Parent then
 			return
 		end
-		local out = TweenService:Create(card, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Position = UDim2.fromScale(1.2, 0) })
+		local out = TweenService:Create(card, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Position = UDim2.fromScale(1.2, 0) })
 		out:Play()
 		out.Completed:Wait()
 		slot:Destroy()
@@ -1378,8 +1380,137 @@ function BakeryUI.close()
 	panel.Visible = false
 end
 
+-- The recipe picker: pressing E at an empty mixing pot (or an idle oven) pops up a
+-- small strip of your recipes just above the bottom bar. Tap one to mix it.
+local picker: Frame? = nil
+local pickerBatches = 1
+
+local function closePicker()
+	if picker then
+		picker:Destroy()
+		picker = nil
+	end
+end
+
+local function drawPicker()
+	closePicker()
+	if not state then
+		return
+	end
+	local data = state.data
+	local frame = Instance.new("Frame")
+	frame.Name = "RecipePicker"
+	frame.AnchorPoint = Vector2.new(0.5, 1)
+	frame.Position = UDim2.new(0.5, 0, 1, -136)
+	frame.Size = UDim2.fromOffset(math.min(560, gui.AbsoluteSize.X - 24), 158)
+	frame.BackgroundColor3 = Palette.Parchment
+	frame.BackgroundTransparency = 0.04
+	Widgets.corner(frame, 14)
+	Widgets.stroke(frame, Palette.Gilt, 2)
+	frame.Parent = gui
+	picker = frame
+
+	Widgets.label(frame, "🥣 What shall we mix?", 16, {
+		Font = Widgets.HeadingFont,
+		Position = UDim2.fromOffset(14, 6),
+		Size = UDim2.new(1, -60, 0, 24),
+	})
+	local close = Widgets.button(frame, "✕", true, closePicker)
+	close.Size = UDim2.fromOffset(28, 24)
+	close.AnchorPoint = Vector2.new(1, 0)
+	close.Position = UDim2.new(1, -8, 0, 6)
+
+	-- A bigger pot can mix several batches at once (each fills one oven).
+	local size = Upgrades.potBatches(data.upgrades)
+	pickerBatches = math.clamp(pickerBatches, 1, size)
+	if size > 1 then
+		for n = size, 1, -1 do
+			local b = Widgets.button(frame, ("×%d"):format(n), n ~= pickerBatches, function()
+				pickerBatches = n
+				drawPicker()
+			end)
+			b.Size = UDim2.fromOffset(34, 24)
+			b.AnchorPoint = Vector2.new(1, 0)
+			b.Position = UDim2.new(1, -44 - (size - n) * 38, 0, 6)
+		end
+	end
+
+	local strip = Instance.new("ScrollingFrame")
+	strip.BackgroundTransparency = 1
+	strip.BorderSizePixel = 0
+	strip.Position = UDim2.fromOffset(8, 36)
+	strip.Size = UDim2.new(1, -16, 1, -42)
+	strip.ScrollingDirection = Enum.ScrollingDirection.X
+	strip.AutomaticCanvasSize = Enum.AutomaticSize.X
+	strip.CanvasSize = UDim2.new()
+	strip.ScrollBarThickness = 4
+	strip.Parent = frame
+	local layout = Instance.new("UIListLayout")
+	layout.FillDirection = Enum.FillDirection.Horizontal
+	layout.Padding = UDim.new(0, 8)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = strip
+
+	local any = false
+	for i, recipe in Recipes.List do
+		if data.recipes[recipe.id] then
+			any = true
+			local ok = canBake(recipe)
+			local card = Instance.new("TextButton")
+			card.LayoutOrder = if ok then i else 100 + i -- the ones you can make first
+			card.AutoButtonColor = ok
+			card.Text = ""
+			card.Size = UDim2.fromOffset(100, 108)
+			card.BackgroundColor3 = if ok then Palette.Butter else Palette.Cream
+			Widgets.corner(card, 12)
+			Widgets.stroke(card, if ok then recipe.glow else Palette.Oak, if ok then 2 else 1)
+			card.Parent = strip
+			Widgets.label(card, recipe.icon, 30, {
+				Font = Enum.Font.SourceSans,
+				TextXAlignment = Enum.TextXAlignment.Center,
+				Position = UDim2.fromOffset(0, 4),
+				Size = UDim2.new(1, 0, 0, 38),
+			})
+			Widgets.label(card, recipe.name, 13, {
+				Font = Widgets.HeadingFont,
+				TextXAlignment = Enum.TextXAlignment.Center,
+				TextWrapped = true,
+				Position = UDim2.fromOffset(4, 42),
+				Size = UDim2.new(1, -8, 0, 32),
+			})
+			Widgets.label(card, if ok then "Tap to mix" else "Need: " .. ingredientList(recipe.ingredients), 11, {
+				TextXAlignment = Enum.TextXAlignment.Center,
+				TextWrapped = true,
+				TextColor3 = if ok then Palette.SageDark else Palette.RoseDeep,
+				Position = UDim2.fromOffset(4, 74),
+				Size = UDim2.new(1, -8, 0, 30),
+			})
+			if ok then
+				card.Activated:Connect(function()
+					request("StartMix", recipe.id, pickerBatches)
+					closePicker()
+				end)
+			end
+		end
+	end
+	if not any then
+		Widgets.label(strip, "Learn a recipe in the Recipe Spellbook first.", 14, { Size = UDim2.fromOffset(400, 60) })
+	end
+	-- Tidy itself away if left alone.
+	task.delay(20, function()
+		if picker == frame then
+			closePicker()
+		end
+	end)
+end
+
+function BakeryUI.pickRecipe()
+	BakeryUI.close()
+	drawPicker()
+end
+
 function BakeryUI.notify(title: string, message: string, icon: string?, duration: number?)
-	pushNotification(title, message, icon or Constants.CurrencyIcon, duration or 3.5)
+	pushNotification(title, message, icon or Constants.CurrencyIcon, duration or 2.8)
 end
 
 -- Short messages from the server (results of a request) become notifications.
