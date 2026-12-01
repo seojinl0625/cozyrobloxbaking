@@ -57,9 +57,10 @@ Stalls sell ingredient bundles and decorations, and often a ⭐ limited-edition 
 (Config/Market, Config/Decor). Decorations stand on six spots in your cottage; set them out or
 put them away from the Furniture & Rooms tab. They add comfort while set out.
 
-**Treats you can hold:** every treat in your shop window is also a Tool in your backpack
-(hotbar), using the same model as the treats under the glass cloches. Equip one and press
-**E** at a showcase to set it inside. Empty-handed, E fills the case with a mix.
+**Treats you can hold:** every treat in your shop window is also a Tool, using the same model
+as the treats under the glass cloches. They sit in a small treat row just above the bottom
+bar (client/TreatBar replaces Roblox's default hotbar so the bottom bar can sit at the very
+bottom). Tap a treat or press 1 to 9 to hold it, then press **E** at a showcase to set it inside. Empty-handed, E fills the case with a mix.
 
 **Baking moves:** when you mix, your avatar stirs with a big wooden spoon; when you pour batter
 into an oven, it tips a ceramic batter jug with a glowing stream (props welded to the hand,
@@ -73,10 +74,10 @@ at the counter, but keep watching the cases: the moment you set a treat in one, 
 fetch it themselves and pay, so you never have to hand anything over. Buy more cases (up to 4) and bigger shelves (4, 6 or 8 treats per
 case) from the Shop Window tab or Cottage Plans.
 
-**Shop helpers:** hire woodland helpers with glimmer in the 🧑‍🍳 Staff tab. Each wears their own
+**Shop helpers:** hire woodland helpers with glimmer in the 🍳 Staff tab. Each wears their own
 cute apron, stands at their post in your cottage, and has one skill (their name tag shows what
 they just did):
-- 🧑‍🍳 Pip the Baker's Apprentice (400): mixes your last recipe and pours ready batter into ovens.
+- 🍳 Pip the Baker's Apprentice (400): mixes your last recipe and pours ready batter into ovens.
 - 🧤 Ember the Oven Keeper (300): takes finished treats out of the ovens.
 - 🧁 Clementine the Shopkeeper (350): keeps the glass showcases full.
 - 🔔 Bramble the Cashier (600): serves visitors waiting at the counter.

@@ -28,6 +28,7 @@ local Workers = require(Config:WaitForChild("Workers"))
 local Constants = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Constants"))
 
 local Widgets = require(script.Parent:WaitForChild("Widgets"))
+local TreatBar = require(script.Parent.Parent:WaitForChild("TreatBar"))
 
 type Request = (action: string, a: any?, b: any?) -> ()
 
@@ -36,12 +37,12 @@ local PANELS = {
 	{ id = "Garden", title = "Enchanted Garden", icon = "🌱", short = "Garden" },
 	{ id = "Pot", title = "Mixing Pot", icon = "🥣", short = "Mix" },
 	{ id = "Oven", title = "Clay Ovens", icon = "🔥", short = "Bake" },
-	{ id = "Display", title = "Shop Window", icon = "🧁", short = "Sell" },
+	{ id = "Display", title = "Shop Window", icon = "🍰", short = "Sell" },
 	{ id = "Wishes", title = "Wishing Well", icon = "💌", short = "Wishes" },
 	{ id = "Recipes", title = "Recipe Spellbook", icon = "📖", short = "Recipes" },
 	{ id = "Upgrades", title = "Cottage Plans", icon = "🏡", short = "Upgrades" },
 	{ id = "Shop", title = "Furniture & Rooms", icon = "🛋️", short = "Furnish" },
-	{ id = "Workers", title = "Shop Helpers", icon = "🧑‍🍳", short = "Staff" },
+	{ id = "Workers", title = "Shop Helpers", icon = "🍳", short = "Staff" },
 	{ id = "Market", title = "Town Market", icon = "🎪", short = "Market" },
 }
 
@@ -404,7 +405,7 @@ function renderers.Display()
 		local row = Widgets.row(
 			content,
 			order,
-			"🧁",
+			"🍰",
 			("Showcase %d  ·  %d/%d"):format(index, filled, slots),
 			table.concat(icons, " "),
 			"Fill",
@@ -865,7 +866,7 @@ local function buildHud()
 	bar.Name = "Shortcuts"
 	bar.BackgroundTransparency = 1
 	bar.AnchorPoint = Vector2.new(0.5, 1)
-	bar.Position = UDim2.new(0.5, 0, 1, -76) -- above the Roblox backpack hotbar (held treats live there)
+	bar.Position = UDim2.new(0.5, 0, 1, -8) -- right at the bottom (held treats get their own row above, see TreatBar)
 	bar.Size = UDim2.fromOffset(#PANELS * 50, 48)
 	bar.Parent = gui
 	local layout = Instance.new("UIListLayout")
@@ -1130,7 +1131,7 @@ local function buildNotifications()
 	notifyStack.Name = "Notifications"
 	notifyStack.BackgroundTransparency = 1
 	notifyStack.AnchorPoint = Vector2.new(1, 1)
-	notifyStack.Position = UDim2.new(1, -16, 1, -86)
+	notifyStack.Position = UDim2.new(1, -16, 1, -66)
 	notifyStack.Size = UDim2.fromOffset(260, 110)
 	notifyStack.Parent = gui
 	local layout = Instance.new("UIListLayout")
@@ -1317,6 +1318,7 @@ function BakeryUI.init(sendRequest: Request)
 	buildHud()
 	buildWindow()
 	buildNotifications()
+	TreatBar.start(gui)
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 
 	-- Keep timers ticking while a timed tab is open, and the day clock running.
@@ -1401,7 +1403,7 @@ local function drawPicker()
 	local frame = Instance.new("Frame")
 	frame.Name = "RecipePicker"
 	frame.AnchorPoint = Vector2.new(0.5, 1)
-	frame.Position = UDim2.new(0.5, 0, 1, -136)
+	frame.Position = UDim2.new(0.5, 0, 1, -112) -- above the treat row and the bottom bar
 	frame.Size = UDim2.fromOffset(math.min(560, gui.AbsoluteSize.X - 24), 158)
 	frame.BackgroundColor3 = Palette.Parchment
 	frame.BackgroundTransparency = 0.04

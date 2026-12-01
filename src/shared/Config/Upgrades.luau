@@ -33,7 +33,7 @@ local list: { Upgrade } = {
 	{
 		id = "Showcases",
 		name = "Another Glass Showcase",
-		icon = "🧁",
+		icon = "🍰",
 		description = "One more whimsical glass case where visitors pick their own treats.",
 		baseCost = 120,
 		growth = 2.6,

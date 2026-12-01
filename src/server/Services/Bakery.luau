@@ -389,7 +389,7 @@ function actions.StockCase(_player, data, caseIndex)
 		end
 		return false, "This showcase is full"
 	end
-	return true, ("Set %d treat%s out in the showcase 🧁"):format(placed, if placed == 1 then "" else "s")
+	return true, ("Set %d treat%s out in the showcase 🍰"):format(placed, if placed == 1 then "" else "s")
 end
 
 -- Sets the treat the player is holding down in the first free spot of a case.
@@ -635,7 +635,7 @@ quick.Oven = function(player: Player, data: Data, _extra: any): (boolean, string
 		local oven = data.ovens[tostring(slot)]
 		if oven and os.time() >= oven.readyAt then
 			local _, enchantedMessage = actions.CollectAll(player, data)
-			return true, enchantedMessage or "Fresh from the oven! Your treats are in the shop window 🧁"
+			return true, enchantedMessage or "Fresh from the oven! Your treats are in the shop window 🍰"
 		end
 	end
 	if data.pot.recipeId and os.time() >= (data.pot.readyAt or 0) then
