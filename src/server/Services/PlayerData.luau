@@ -52,6 +52,7 @@ export type Data = {
 	pot: Pot,
 	owned: { [string]: boolean }, -- furniture, rooms (Config/Shop) and decorations (Config/Decor)
 	decor: { string }, -- decorations set out in the cottage, in spot order
+	workers: { [string]: boolean }, -- shop workers hired (Config/Workers)
 	showcase: { [string]: ShowcaseItem }, -- treats in the glass showcases, keyed "case:slot"
 	market: { cycle: number, bought: { [string]: number } }, -- purchases this restock
 	ovens: { [string]: Oven }, -- clay ovens, keyed by slot number as a string ("1", "2"...)
@@ -88,6 +89,7 @@ local function defaultData(): Data
 		pot = {},
 		owned = {},
 		decor = {},
+		workers = {},
 		showcase = {},
 		market = { cycle = 0, bought = {} },
 		ovens = {},

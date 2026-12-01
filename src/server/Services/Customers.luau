@@ -24,6 +24,7 @@ local Recipes = require(Config:WaitForChild("Recipes"))
 local Shop = require(Config:WaitForChild("Shop"))
 local Upgrades = require(Config:WaitForChild("Upgrades"))
 local Visitors = require(Config:WaitForChild("Visitors"))
+local Workers = require(Config:WaitForChild("Workers"))
 
 local PlayerData = require(script.Parent:WaitForChild("PlayerData"))
 local Plots = require(script.Parent:WaitForChild("Plots"))
@@ -91,7 +92,11 @@ end
 
 local function interval(data: Data): number
 	local comfort = Shop.comfort(data.owned, data.decor)
-	return rng:NextNumber(22, 34) / (1 + comfort * 0.04)
+	local seconds = rng:NextNumber(22, 34) / (1 + comfort * 0.04)
+	if data.workers.Crier then
+		seconds /= Workers.CrierBoost -- the Town Crier rings in more visitors
+	end
+	return seconds
 end
 
 local function chooseOrder(data: Data): string
@@ -423,9 +428,21 @@ local function visit(player: Player, plot: Model, state: State, spot: number)
 	say(player, ("%s%s %s is at your counter and would like %s %s."):format(if vip then "⭐ VIP " else "", visitor.icon, visitor.name, recipe.icon, recipe.name))
 
 	local waited = 0
+	local cashierTried = 0
 	while not customer.served and not customer.gone and waited < patience do
 		task.wait(0.5)
 		waited += 0.5
+		-- A hired Cashier serves them after a moment, if the treat is in the shop window.
+		local latest = PlayerData.get(player)
+		if latest and latest.workers.Cashier and waited >= 3 and waited - cashierTried >= 3 then
+			cashierTried = waited
+			local ok, message = pay(customer)
+			if ok then
+				customer.served = true
+				say(player, ("🛎️ %s served them: %s"):format(Workers.ById.Cashier.name, message))
+				Plots.workerSays(player, "Cashier", "Served " .. visitor.name .. " 🛎️")
+			end
+		end
 		bar.Size = UDim2.fromScale(1 - waited / patience, 1)
 		bar.BackgroundColor3 = if waited > patience * 0.7 then Palette.RoseDeep else Palette.SageDark
 	end

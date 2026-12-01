@@ -25,6 +25,8 @@ local Equipment = require(script.Parent.Parent:WaitForChild("World"):WaitForChil
 local Crops = require(script.Parent.Parent:WaitForChild("World"):WaitForChild("Crops"))
 local DecorModels = require(script.Parent.Parent:WaitForChild("World"):WaitForChild("Decor"))
 local Showcase = require(script.Parent.Parent:WaitForChild("World"):WaitForChild("Showcase"))
+local Characters = require(script.Parent.Parent:WaitForChild("World"):WaitForChild("Characters"))
+local Workers = require(Shared:WaitForChild("Config"):WaitForChild("Workers"))
 
 type Data = PlayerData.Data
 
@@ -56,6 +58,8 @@ type Plot = {
 	cases: { [number]: Model }, -- glass showcases (shown up to the owner's count)
 	caseCount: number?,
 	caseKeys: { [number]: string }, -- what each case shows now, to skip rebuilds
+	workerFolder: Folder?, -- hired shop workers standing at their posts
+	workerKey: string?,
 }
 
 local VACANT = 0
@@ -134,6 +138,8 @@ local function scan(model: Model): Plot
 		cases = cases,
 		caseCount = nil,
 		caseKeys = {},
+		workerFolder = nil,
+		workerKey = nil,
 		owner = nil,
 		kit = nil,
 	}
@@ -299,6 +305,81 @@ local function showCases(plot: Plot, data: Data?)
 	end
 end
 
+-- Stands each hired shop worker at their post in the cottage.
+local function showWorkers(plot: Plot, hired: { [string]: boolean })
+	local ids = {}
+	for _, worker in Workers.List do
+		if hired[worker.id] then
+			table.insert(ids, worker.id)
+		end
+	end
+	local key = table.concat(ids, ",")
+	if key == plot.workerKey then
+		return
+	end
+	plot.workerKey = key
+	if plot.workerFolder then
+		plot.workerFolder:Destroy()
+		plot.workerFolder = nil
+	end
+	if #ids == 0 then
+		return
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = "Workers"
+	local origin = plot.model:GetPivot()
+	for _, id in ids do
+		local worker = Workers.ById[id]
+		local model = Characters.build(id, origin * CFrame.lookAt(worker.position, worker.position + worker.facing))
+		model.Name = "Worker_" .. id
+		-- A name tag so you can tell who's who.
+		local tag = Instance.new("BillboardGui")
+		tag.Name = "WorkerTag"
+		tag.Size = UDim2.fromOffset(160, 40)
+		tag.StudsOffset = Vector3.new(0, 4.4, 0)
+		tag.MaxDistance = 45
+		tag.LightInfluence = 0
+		tag.Adornee = model.PrimaryPart
+		local label = Instance.new("TextLabel")
+		label.Name = "Say"
+		label.Size = UDim2.fromScale(1, 1)
+		label.BackgroundTransparency = 1
+		label.Font = Enum.Font.FredokaOne
+		label.TextSize = 14
+		label.TextWrapped = true
+		label.TextColor3 = Color3.fromRGB(255, 250, 235)
+		label.TextStrokeTransparency = 0.4
+		label.Text = ("%s %s\n%s"):format(worker.icon, worker.name, worker.role)
+		label:SetAttribute("Default", label.Text)
+		label.Parent = tag
+		tag.Parent = model
+		model.Parent = folder
+	end
+	folder.Parent = plot.model
+	plot.workerFolder = folder
+end
+
+-- A hired worker's tag shows what they just did for a few seconds.
+function Plots.workerSays(player: Player, workerId: string, text: string)
+	local plot = plotOf[player]
+	local folder = plot and plot.workerFolder
+	local model = folder and folder:FindFirstChild("Worker_" .. workerId)
+	local found = model and model:FindFirstChild("Say", true)
+	if not found or not found:IsA("TextLabel") then
+		return
+	end
+	local label = found :: TextLabel
+	local worker = Workers.ById[workerId]
+	label.Text = ("%s %s\n%s"):format(worker.icon, worker.name, text)
+	local stamp = os.clock()
+	label:SetAttribute("Stamp", stamp)
+	task.delay(4, function()
+		if label.Parent and label:GetAttribute("Stamp") == stamp then
+			label.Text = label:GetAttribute("Default") :: string
+		end
+	end)
+end
+
 -- Stands the owner's chosen decorations on the cottage's decoration spots.
 local function showDecor(plot: Plot, shown: { string })
 	local key = table.concat(shown, ",")
@@ -383,8 +464,9 @@ local function claim(player: Player)
 	end
 	if not plot then
 		warn(("[Plots] Every cottage is taken; %s is visiting. Set Max Players to %d."):format(player.Name, #plots))
-		if plots[1] and plots[1].spawn then
-			player.RespawnLocation = plots[1].spawn
+		local first = plots[1] and plots[1].spawn
+		if first then
+			player.RespawnLocation = first
 		end
 		return
 	end
@@ -396,8 +478,9 @@ local function claim(player: Player)
 	if data and plot.kit then
 		Equipment.update(plot.kit, viewFor(data))
 	end
-	if plot.spawn then
-		player.RespawnLocation = plot.spawn
+	local home = plot.spawn
+	if home then
+		player.RespawnLocation = home
 	end
 	-- If the character already loaded somewhere else, bring them home.
 	if player.Character then
@@ -424,6 +507,7 @@ local function release(player: Player)
 	showGarden(plot, nil)
 	showDecor(plot, {})
 	showCases(plot, nil)
+	showWorkers(plot, {})
 end
 
 -- Repaint a player's pot and oven from their latest data (called on every change).
@@ -437,6 +521,7 @@ function Plots.refresh(player: Player, data: Data)
 		showGarden(plot, data)
 		showDecor(plot, data.decor)
 		showCases(plot, data)
+		showWorkers(plot, data.workers)
 	end
 end
 

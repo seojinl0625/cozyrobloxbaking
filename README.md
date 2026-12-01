@@ -72,6 +72,16 @@ it's there), carry it to the counter and pay by themselves. If the cases are emp
 at the counter as before. Buy more cases (up to 4) and bigger shelves (4, 6 or 8 treats per
 case) from the Shop Window tab or Cottage Plans.
 
+**Shop helpers:** hire woodland helpers with glimmer in the 🧑‍🍳 Staff tab. Each wears their own
+cute apron, stands at their post in your cottage, and has one skill (their name tag shows what
+they just did):
+- 🧑‍🍳 Pip the Baker's Apprentice (400): mixes your last recipe and pours ready batter into ovens.
+- 🧤 Ember the Oven Keeper (300): takes finished treats out of the ovens.
+- 🧁 Clementine the Shopkeeper (350): keeps the glass showcases full.
+- 🔔 Bramble the Cashier (600): serves visitors waiting at the counter.
+- 🌱 Fern the Gardener (500): picks ripe crops and sows the same seeds again.
+- 📣 Wren the Town Crier (800): rings the bell out front so visitors come 25% more often.
+
 **Growing the bakery:** buy more garden beds (also by pressing E at a locked bed), more clay
 ovens, and a Bigger Mixing Pot that mixes several batches at once (each fills one oven), from
 the Garden, Oven and Pot tabs or Cottage Plans.
@@ -112,7 +122,7 @@ To build a place file without Studio: `rojo build -o MoonflourHollow.rbxlx`.
 ```
 src/
   shared/            ReplicatedStorage.Shared
-    Config/          Palette, Ingredients, Recipes, Customers, Upgrades, Shop, Visitors
+    Config/          Palette, Ingredients, Recipes, Customers, Upgrades, Shop, Visitors, Workers
                      (all balance numbers live here)
     Constants.luau
   server/            ServerScriptService.Server

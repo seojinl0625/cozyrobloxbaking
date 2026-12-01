@@ -31,8 +31,12 @@ local DayNight = require(script.Parent:WaitForChild("DayNight"))
 local Showcase = require(script.Parent.Parent:WaitForChild("World"):WaitForChild("Showcase"))
 local Carry = require(script.Parent:WaitForChild("Carry"))
 local Gestures = require(script.Parent:WaitForChild("Gestures"))
+local Workers = require(Config:WaitForChild("Workers"))
 
 local Bakery = {}
+
+-- True while a shop worker is doing something for the player (no avatar moves then).
+local quiet = false
 
 local function count(map: { [string]: number }, id: string): number
 	return map[id] or 0
@@ -104,7 +108,9 @@ function actions.StartMix(_player, data, recipeId, wanted)
 		add(data.ingredients, ingredientId, -needed * batches)
 	end
 	data.pot = { recipeId = recipe.id, readyAt = os.time() + Constants.MixSeconds, last = recipe.id, batches = batches }
-	Gestures.play(_player, "Stir")
+	if not quiet then
+		Gestures.play(_player, "Stir")
+	end
 	if batches > 1 then
 		return true, ("The spoon starts stirring %d batches of %s batter..."):format(batches, recipe.name)
 	end
@@ -141,7 +147,9 @@ function actions.StartBake(_player, data, slot)
 	if data.ovens[key] then
 		return false, "That oven is busy"
 	end
-	Gestures.play(_player, "Pour", recipe.glow)
+	if not quiet then
+		Gestures.play(_player, "Pour", recipe.glow)
+	end
 	local left = (data.pot.batches or 1) - 1
 	if left > 0 then
 		data.pot.batches = left -- the rest of the batter waits in the pot
@@ -430,6 +438,24 @@ function actions.ClearCase(_player, data, caseIndex)
 	return true, ("Took %d treat%s back to the shop window"):format(taken, if taken == 1 then "" else "s")
 end
 
+-- Shop workers -------------------------------------------------------------------------
+
+function actions.HireWorker(_player, data, workerId)
+	local worker = if type(workerId) == "string" then Workers.ById[workerId] else nil
+	if not worker then
+		return false, "Unknown worker"
+	end
+	if data.workers[worker.id] then
+		return false, ("%s already works for you"):format(worker.name)
+	end
+	if data.coins < worker.price then
+		return false, "Not enough " .. CURRENCY
+	end
+	data.coins -= worker.price
+	data.workers[worker.id] = true
+	return true, ("%s %s the %s is hired! Look for them in your cottage."):format(worker.icon, worker.name, worker.role)
+end
+
 -- The town market ------------------------------------------------------------------
 
 local stallParts: { [string]: BasePart }? = nil
@@ -710,6 +736,26 @@ function Bakery.handle(player: Player, action: any, a: any, b: any): (boolean, s
 		PlayerData.changed(player)
 	end
 	return ok, message
+end
+
+-- Runs an action on a shop worker's behalf: no rate limit and no avatar moves.
+function Bakery.run(player: Player, action: string, a: any, b: any): (boolean, string?)
+	local data = PlayerData.get(player)
+	local handler = actions[action]
+	if not data or not handler then
+		return false, nil
+	end
+	quiet = true
+	local ok, result, message = pcall(handler, player, data, a, b)
+	quiet = false
+	if not ok then
+		warn("[Bakery] worker action failed:", result)
+		return false, nil
+	end
+	if result then
+		PlayerData.changed(player)
+	end
+	return result, message
 end
 
 function Bakery.forget(player: Player)

@@ -24,6 +24,7 @@ local Customers = require(Config:WaitForChild("Customers"))
 local Shop = require(Config:WaitForChild("Shop"))
 local Decor = require(Config:WaitForChild("Decor"))
 local Market = require(Config:WaitForChild("Market"))
+local Workers = require(Config:WaitForChild("Workers"))
 local Constants = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Constants"))
 
 local Widgets = require(script.Parent:WaitForChild("Widgets"))
@@ -40,6 +41,7 @@ local PANELS = {
 	{ id = "Recipes", title = "Recipe Spellbook", icon = "📖", short = "Recipes" },
 	{ id = "Upgrades", title = "Cottage Plans", icon = "🏡", short = "Upgrades" },
 	{ id = "Shop", title = "Furniture & Rooms", icon = "🛋️", short = "Furnish" },
+	{ id = "Workers", title = "Shop Helpers", icon = "🧑‍🍳", short = "Staff" },
 	{ id = "Market", title = "Town Market", icon = "🎪", short = "Market" },
 }
 
@@ -501,6 +503,35 @@ function renderers.Upgrades()
 	end
 end
 
+function renderers.Workers()
+	local data = state.data
+	local hired = data.workers or {}
+	local count = 0
+	for _ in hired do
+		count += 1
+	end
+	heading(0, ("%d of %d helpers hired"):format(count, #Workers.List))
+	note(1, "Helpers work in your cottage every few seconds, even while you're out at the market. Each one does a single job.")
+	local order = 2
+	for _, worker in Workers.List do
+		local has = hired[worker.id] == true
+		Widgets.row(
+			content,
+			order,
+			worker.icon,
+			("%s the %s"):format(worker.name, worker.role),
+			worker.skill,
+			if has then "Hired" else ("%d %s"):format(worker.price, CURRENCY),
+			not has and data.coins >= worker.price,
+			function()
+				request("HireWorker", worker.id)
+			end,
+			if has then Palette.Sage else nil
+		)
+		order += 1
+	end
+end
+
 function renderers.Shop()
 	local data = state.data
 	local owned = data.owned or {}
@@ -657,6 +688,7 @@ local SUBTITLES = {
 	Upgrades = "Make the cottage cosier and quicker",
 	Shop = "Spend glimmer to furnish and grow your bakery",
 	Market = "Fresh stock every few minutes, and sometimes something rare",
+	Workers = "Hire woodland helpers in aprons, each with their own skill",
 }
 
 -- Highlight the selected tab and grow its little gilt marker.

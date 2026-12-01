@@ -19,6 +19,7 @@ local Customers = require(script.Parent.Services.Customers)
 local DayNight = require(script.Parent.Services.DayNight)
 local Carry = require(script.Parent.Services.Carry)
 local Gestures = require(script.Parent.Services.Gestures)
+local Workers = require(script.Parent.Services.Workers)
 local BuildBakery = require(script.Parent.World.BuildBakery)
 
 -- Remotes ------------------------------------------------------------------
@@ -190,4 +191,5 @@ end)
 DayNight.start()
 Carry.start()
 Gestures.start(gesture)
+Workers.start()
 PlayerData.start()

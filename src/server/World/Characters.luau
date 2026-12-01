@@ -224,6 +224,91 @@ function looks.Goldilocks(kit)
 end
 
 -- Builds a character standing at `ground` (feet on the ground, facing its LookVector).
+-- Shop workers ------------------------------------------------------------------------
+-- Original woodland shop folk (Config/Workers), each in a cute apron.
+
+-- A bib apron over the torso and down the legs, with ties and a heart pocket.
+local function apron(kit: Kit, color: Color3, trim: Color3, overSkirt: boolean?)
+	-- Over a long skirt the apron hangs further forward so it isn't hidden.
+	local z = if overSkirt then -1.22 else -0.58
+	box(kit, "ApronBib", Vector3.new(1.2, 0.8, 0.08), Vector3.new(0, 3.35, -0.56), color).Material = Enum.Material.Fabric
+	box(kit, "ApronSkirt", Vector3.new(1.75, 1.9, 0.08), Vector3.new(0, 2.05, z), color, if overSkirt then CFrame.Angles(math.rad(-12), 0, 0) else nil).Material = Enum.Material.Fabric
+	box(kit, "ApronHem", Vector3.new(1.8, 0.14, 0.1), Vector3.new(0, 1.12, z - 0.02), trim)
+	box(kit, "ApronTie", Vector3.new(2, 0.14, 1.12), Vector3.new(0, 2.95, 0), trim)
+	for _, x in { -0.45, 0.45 } do
+		box(kit, "ApronStrap", Vector3.new(0.14, 1.2, 0.08), Vector3.new(x, 3.9, -0.3), trim, CFrame.Angles(math.rad(-25), 0, 0))
+	end
+	blob(kit, "ApronBow", Vector3.new(0.7, 0.4, 0.2), Vector3.new(0, 2.95, 0.6), trim)
+	-- A little heart-shaped pocket: two round tops and a point.
+	for _, x in { -0.1, 0.1 } do
+		blob(kit, "HeartPocket", Vector3.new(0.24, 0.22, 0.06), Vector3.new(x, 2.3, -0.64), trim)
+	end
+	box(kit, "HeartPocketTip", Vector3.new(0.22, 0.22, 0.06), Vector3.new(0, 2.17, -0.64), trim, CFrame.Angles(0, 0, math.rad(45)))
+end
+
+local function chefHat(kit: Kit)
+	rod(kit, "HatBand", 0.4, 1.5, Vector3.new(0, 5.35, 0), Palette.Frosting)
+	blob(kit, "HatPuff", Vector3.new(1.8, 1.1, 1.8), Vector3.new(0, 5.95, 0), Palette.Frosting)
+end
+
+function looks.Apprentice(kit)
+	body(kit, { shirt = Palette.Mint, legs = Palette.Walnut, hair = Color3.fromRGB(150, 96, 60) })
+	apron(kit, Palette.Gingham, Palette.Rose)
+	chefHat(kit)
+	box(kit, "Whisk", Vector3.new(0.12, 1, 0.12), Vector3.new(1.3, 1.6, -0.3), Palette.Gilt)
+end
+
+function looks.OvenKeeper(kit)
+	local ginger = Color3.fromRGB(200, 96, 52)
+	body(kit, { shirt = Palette.Cream, legs = Palette.LogDark, hair = ginger })
+	apron(kit, Palette.Ember, Palette.Walnut)
+	box(kit, "Bandana", Vector3.new(1.7, 0.3, 1.6), Vector3.new(0, 5.15, 0), Palette.Berry)
+	-- Big quilted oven mitts.
+	for _, x in { -1.3, 1.3 } do
+		blob(kit, "OvenMitt", Vector3.new(0.85, 0.95, 0.8), Vector3.new(x, 1.85, 0), Palette.Rose, Enum.Material.Fabric)
+	end
+end
+
+function looks.Shopkeeper(kit)
+	local blonde = Color3.fromRGB(236, 200, 120)
+	body(kit, { shirt = Palette.Lavender, legs = SKIN, skirt = Palette.Lavender, hair = blonde })
+	apron(kit, Palette.Frosting, Palette.PinkIcing, true)
+	blob(kit, "HairBun", Vector3.new(0.8, 0.8, 0.8), Vector3.new(0, 5.6, 0.2), blonde)
+	blob(kit, "HairRibbon", Vector3.new(0.6, 0.3, 0.3), Vector3.new(0, 5.35, 0.55), Palette.Rose)
+end
+
+function looks.Cashier(kit)
+	body(kit, { shirt = Palette.Butter, legs = Palette.Walnut, hair = Color3.fromRGB(90, 64, 50) })
+	apron(kit, Palette.Cream, Palette.Sage)
+	box(kit, "Bowtie", Vector3.new(0.55, 0.25, 0.1), Vector3.new(0, 3.8, -0.6), Palette.Berry)
+	-- Round spectacles.
+	for _, x in { -0.3, 0.3 } do
+		rod(kit, "Spectacle", 0.04, 0.38, Vector3.new(x, 4.67, -0.78), Palette.Gilt, CFrame.Angles(math.rad(90), 0, 0))
+	end
+end
+
+function looks.Gardener(kit)
+	body(kit, { shirt = Palette.Butter, legs = Color3.fromRGB(110, 130, 170), hair = Color3.fromRGB(70, 50, 40) })
+	apron(kit, Palette.Sage, Palette.SageDark)
+	rod(kit, "StrawBrim", 0.12, 2.6, Vector3.new(0, 5.25, 0), Palette.Thatch)
+	rod(kit, "StrawCrown", 0.6, 1.4, Vector3.new(0, 5.6, 0), Palette.Thatch)
+	blob(kit, "HatFlower", Vector3.new(0.35, 0.35, 0.35), Vector3.new(0.6, 5.5, -0.4), Palette.Rose)
+	-- A little watering can.
+	rod(kit, "WateringCan", 0.8, 0.8, Vector3.new(1.4, 1.5, -0.5), Palette.Sage)
+	box(kit, "Spout", Vector3.new(0.12, 0.12, 0.8), Vector3.new(1.4, 1.7, -1.1), Palette.Sage, CFrame.Angles(math.rad(-30), 0, 0))
+end
+
+function looks.Crier(kit)
+	local blue = Color3.fromRGB(96, 120, 186)
+	body(kit, { shirt = blue, legs = Palette.Cream, hair = Color3.fromRGB(160, 110, 70) })
+	apron(kit, Palette.Butter, blue)
+	box(kit, "HatBrim", Vector3.new(1.9, 0.15, 1.9), Vector3.new(0, 5.25, 0), Palette.NightInk)
+	box(kit, "HatTop", Vector3.new(1.2, 0.6, 1.2), Vector3.new(0, 5.6, 0), Palette.NightInk)
+	blob(kit, "HatFeather", Vector3.new(0.25, 1, 0.25), Vector3.new(0.6, 5.9, 0.2), Palette.Rose)
+	-- A brass hand bell.
+	blob(kit, "Bell", Vector3.new(0.6, 0.7, 0.6), Vector3.new(1.3, 1.3, -0.3), Palette.Gilt, Enum.Material.Metal)
+end
+
 function Characters.build(id: string, ground: CFrame): Model
 	local model = Instance.new("Model")
 	model.Name = id
