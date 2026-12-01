@@ -21,6 +21,21 @@ export type Plot = {
 	readyAt: number, -- os.time() when it can be harvested; keeps growing while offline
 }
 
+-- The enchanted mixing pot holds one batch of batter at a time. Empty when recipeId is nil.
+export type Pot = {
+	recipeId: string?,
+	readyAt: number?, -- os.time() when the batter is mixed
+	last: string?, -- the last recipe mixed, so E at the pot can mix it again
+	batches: number?, -- batches of batter in the pot (a Bigger Mixing Pot holds more)
+	choice: string?, -- the recipe picked at the pot, before mixing
+	added: { [string]: number }?, -- ingredients dropped into the pot so far
+}
+
+export type ShowcaseItem = {
+	recipeId: string,
+	enchanted: boolean?,
+}
+
 export type Wish = {
 	customerId: string,
 	recipeId: string,
@@ -36,7 +51,13 @@ export type Data = {
 	enchanted: { [string]: number }, -- Enchanted treats, sell for more
 	upgrades: { [string]: number },
 	recipes: { [string]: boolean },
-	ovens: { [string]: Oven }, -- keyed by slot number as a string ("1", "2"...)
+	pot: Pot,
+	owned: { [string]: boolean }, -- furniture, rooms (Config/Shop) and decorations (Config/Decor)
+	decor: { string }, -- decorations set out in the cottage, in spot order
+	workers: { [string]: boolean }, -- shop workers hired (Config/Workers)
+	showcase: { [string]: ShowcaseItem }, -- treats in the glass showcases, keyed "case:slot"
+	market: { cycle: number, bought: { [string]: number } }, -- purchases this restock
+	ovens: { [string]: Oven }, -- clay ovens, keyed by slot number as a string ("1", "2"...)
 	garden: { [string]: Plot }, -- keyed by bed number as a string
 	wishes: { Wish },
 	stats: { baked: number, sold: number, earned: number, wishes: number, enchanted: number },
@@ -67,6 +88,12 @@ local function defaultData(): Data
 		enchanted = {},
 		upgrades = {},
 		recipes = { [Recipes.StarterId] = true },
+		pot = {},
+		owned = {},
+		decor = {},
+		workers = {},
+		showcase = {},
+		market = { cycle = 0, bought = {} },
 		ovens = {},
 		garden = {},
 		wishes = {},

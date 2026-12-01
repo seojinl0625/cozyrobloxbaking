@@ -14,12 +14,39 @@ export type Upgrade = {
 local list: { Upgrade } = {
 	{
 		id = "Ovens",
-		name = "Another Hearth Oven",
+		name = "Another Clay Oven",
 		icon = "🔥",
-		description = "Bake one more batch at the same time.",
+		description = "A second (third, fourth...) clay oven: bake more batches at once.",
 		baseCost = 80,
 		growth = 2.5,
 		maxLevel = 5,
+	},
+	{
+		id = "PotSize",
+		name = "Bigger Mixing Pot",
+		icon = "🥣",
+		description = "Room for one more batch of batter at once. Each batch fills one oven.",
+		baseCost = 70,
+		growth = 2.4,
+		maxLevel = 4,
+	},
+	{
+		id = "Showcases",
+		name = "Another Glass Showcase",
+		icon = "🍰",
+		description = "One more whimsical glass case where visitors pick their own treats.",
+		baseCost = 120,
+		growth = 2.6,
+		maxLevel = 3,
+	},
+	{
+		id = "ShowcaseShelves",
+		name = "Bigger Showcase Shelves",
+		icon = "🪟",
+		description = "Two more treat spots in every glass showcase.",
+		baseCost = 100,
+		growth = 2.5,
+		maxLevel = 2,
 	},
 	{
 		id = "OvenSpeed",
@@ -85,7 +112,7 @@ end
 local Upgrades = {
 	List = list,
 	ById = byId,
-	StartingOvens = 1,
+	StartingOvens = 1, -- every player starts with one clay oven (and one enchanted mixing pot)
 	StartingGardenBeds = 2,
 	BaseEnchantChance = 0.05,
 	EnchantChancePerLevel = 0.04,
@@ -98,6 +125,20 @@ function Upgrades.costFor(upgradeId: string, currentLevel: number): number?
 		return nil
 	end
 	return math.floor(upgrade.baseCost * upgrade.growth ^ currentLevel)
+end
+
+-- Glass showcases in the shop, and how many treats each one holds.
+function Upgrades.showcaseCount(levels: { [string]: number }): number
+	return 1 + (levels.Showcases or 0)
+end
+
+function Upgrades.showcaseSlots(levels: { [string]: number }): number
+	return 4 + 2 * (levels.ShowcaseShelves or 0)
+end
+
+-- How many batches of batter the mixing pot holds at once.
+function Upgrades.potBatches(levels: { [string]: number }): number
+	return 1 + (levels.PotSize or 0)
 end
 
 function Upgrades.ovenCount(levels: { [string]: number }): number
