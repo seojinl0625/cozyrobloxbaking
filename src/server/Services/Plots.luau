@@ -24,6 +24,7 @@ local PlayerData = require(script.Parent:WaitForChild("PlayerData"))
 local Equipment = require(script.Parent.Parent:WaitForChild("World"):WaitForChild("Equipment"))
 local Crops = require(script.Parent.Parent:WaitForChild("World"):WaitForChild("Crops"))
 local DecorModels = require(script.Parent.Parent:WaitForChild("World"):WaitForChild("Decor"))
+local Showcase = require(script.Parent.Parent:WaitForChild("World"):WaitForChild("Showcase"))
 
 type Data = PlayerData.Data
 
@@ -52,6 +53,9 @@ type Plot = {
 	beds: { [number]: Bed },
 	decorFolder: Folder?, -- decorations set out by the owner
 	decorKey: string?,
+	cases: { [number]: Model }, -- glass showcases (shown up to the owner's count)
+	caseCount: number?,
+	caseKeys: { [number]: string }, -- what each case shows now, to skip rebuilds
 }
 
 local VACANT = 0
@@ -70,8 +74,13 @@ local function scan(model: Model): Plot
 	local items: { [string]: Model } = {}
 	local locks: { [string]: Model } = {}
 	local beds: { [number]: Bed } = {}
+	local cases: { [number]: Model } = {}
 	for _, descendant in model:GetDescendants() do
 		if descendant:IsA("Model") then
+			local caseIndex = descendant:GetAttribute("ShowcaseIndex")
+			if type(caseIndex) == "number" then
+				cases[caseIndex] = descendant
+			end
 			local itemId = descendant:GetAttribute("ShopItem")
 			local lockId = descendant:GetAttribute("LockFor")
 			if type(itemId) == "string" then
@@ -122,6 +131,9 @@ local function scan(model: Model): Plot
 		beds = beds,
 		decorFolder = nil,
 		decorKey = nil,
+		cases = cases,
+		caseCount = nil,
+		caseKeys = {},
 		owner = nil,
 		kit = nil,
 	}
@@ -245,6 +257,44 @@ local function showGarden(plot: Plot, data: Data?)
 		end
 		if bed.prompt then
 			bed.prompt.ActionText = action
+		end
+	end
+end
+
+-- Shows the owner's glass showcases and the treats stocked in them. An empty cottage
+-- shows just the first, empty case.
+local function showCases(plot: Plot, data: Data?)
+	local count = if data then Upgrades.showcaseCount(data.upgrades) else 1
+	if count ~= plot.caseCount then
+		plot.caseCount = count
+		for index, model in plot.cases do
+			setShown(model, index <= count)
+		end
+	end
+	local slots = if data then Upgrades.showcaseSlots(data.upgrades) else 4
+	local origin = plot.model:GetPivot()
+	for index, model in plot.cases do
+		local items: { [number]: Showcase.SlotItem } = {}
+		local parts = { tostring(slots) }
+		local filled = 0
+		if data and index <= count then
+			for slot = 1, slots do
+				local item = data.showcase[("%d:%d"):format(index, slot)]
+				if item then
+					items[slot] = item
+					filled += 1
+					table.insert(parts, ("%d=%s%s"):format(slot, item.recipeId, if item.enchanted then "*" else ""))
+				end
+			end
+		end
+		local key = table.concat(parts, ",")
+		if plot.caseKeys[index] ~= key then
+			plot.caseKeys[index] = key
+			Showcase.fill(model, origin, index, items)
+			local label = model:FindFirstChild("CaseLabel", true)
+			if label and label:IsA("TextLabel") then
+				label.Text = if filled == 0 then "Empty · press E" else ("%d of %d treats"):format(filled, slots)
+			end
 		end
 	end
 end
@@ -373,6 +423,7 @@ local function release(player: Player)
 	showItems(plot, {})
 	showGarden(plot, nil)
 	showDecor(plot, {})
+	showCases(plot, nil)
 end
 
 -- Repaint a player's pot and oven from their latest data (called on every change).
@@ -385,6 +436,7 @@ function Plots.refresh(player: Player, data: Data)
 		showItems(plot, data.owned)
 		showGarden(plot, data)
 		showDecor(plot, data.decor)
+		showCases(plot, data)
 	end
 end
 
@@ -404,6 +456,7 @@ function Plots.start(models: { Model })
 		setOwner(plot, nil)
 		showItems(plot, {})
 		showGarden(plot, nil)
+		showCases(plot, nil)
 	end
 
 	Players.PlayerAdded:Connect(claim)

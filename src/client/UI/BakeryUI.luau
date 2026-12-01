@@ -377,6 +377,49 @@ function renderers.Display()
 	Widgets.row(content, 1000, CURRENCY, "Sell everything", ("%d %s"):format(total, Constants.CurrencyName:lower()), "Sell", total > 0, function()
 		request("SellAll")
 	end)
+
+	-- The glass showcases: visitors help themselves from these and pay at the counter.
+	local cases = Upgrades.showcaseCount(data.upgrades)
+	local slots = Upgrades.showcaseSlots(data.upgrades)
+	order = 1001
+	heading(order, "Glass showcases")
+	order += 1
+	note(order, "Stock a case (or press E at it) and visitors pick a treat themselves, then pay.")
+	for index = 1, cases do
+		local icons = {}
+		local filled = 0
+		for slot = 1, slots do
+			local item = data.showcase and data.showcase[("%d:%d"):format(index, slot)]
+			local recipe = item and Recipes.ById[item.recipeId]
+			if recipe then
+				filled += 1
+				table.insert(icons, recipe.icon .. (if item.enchanted then ENCHANTED else ""))
+			else
+				table.insert(icons, "·")
+			end
+		end
+		order += 1
+		local row = Widgets.row(
+			content,
+			order,
+			"🧁",
+			("Showcase %d  ·  %d/%d"):format(index, filled, slots),
+			table.concat(icons, " "),
+			"Fill",
+			filled < slots and total > 0,
+			function()
+				request("StockCase", index)
+			end,
+			Palette.Starlight
+		)
+		smallButton(row, "↩", filled > 0, 140, function()
+			request("ClearCase", index)
+		end)
+	end
+	order += 1
+	expandRow(order, "Showcases", ("More glass cases around the shop: you have %d"):format(cases))
+	order += 1
+	expandRow(order, "ShowcaseShelves", ("More room in every case: %d treats each"):format(slots))
 end
 
 function renderers.Wishes()

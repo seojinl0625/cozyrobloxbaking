@@ -57,6 +57,13 @@ Stalls sell ingredient bundles and decorations, and often a ⭐ limited-edition 
 (Config/Market, Config/Decor). Decorations stand on six spots in your cottage; set them out or
 put them away from the Furniture & Rooms tab. They add comfort while set out.
 
+**Glass showcases:** whimsical glass cases around the shop (carved walnut base, curved glass
+top, fairy lights, a moon on top). Press **E** at a case to fill it from your shop window; the
+treats sit inside on little shelves. Visitors walk to a case, pick a treat (their favourite if
+it's there), carry it to the counter and pay by themselves. If the cases are empty they order
+at the counter as before. Buy more cases (up to 4) and bigger shelves (4, 6 or 8 treats per
+case) from the Shop Window tab or Cottage Plans.
+
 **Growing the bakery:** buy more garden beds (also by pressing E at a locked bed), more clay
 ovens, and a Bigger Mixing Pot that mixes several batches at once (each fills one oven), from
 the Garden, Oven and Pot tabs or Cottage Plans.

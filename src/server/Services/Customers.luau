@@ -30,6 +30,8 @@ local Plots = require(script.Parent:WaitForChild("Plots"))
 local DayNight = require(script.Parent:WaitForChild("DayNight"))
 local Characters = require(script.Parent.Parent:WaitForChild("World"):WaitForChild("Characters"))
 local Build = require(script.Parent.Parent:WaitForChild("World"):WaitForChild("Build"))
+local Showcase = require(script.Parent.Parent:WaitForChild("World"):WaitForChild("Showcase"))
+local TreatModels = require(script.Parent.Parent:WaitForChild("World"):WaitForChild("TreatModels"))
 
 type Data = PlayerData.Data
 
@@ -68,7 +70,11 @@ type Customer = {
 	vip: boolean,
 }
 
-type State = { nextAt: number, customers: { Customer } }
+type State = {
+	nextAt: number,
+	customers: { Customer },
+	reserved: { [string]: boolean }, -- showcase slots a customer is walking over to
+}
 
 local Customers = {}
 
@@ -191,6 +197,21 @@ local function bubble(customer: Customer): (TextLabel, Frame)
 	return text, bar
 end
 
+-- Pays the owner for one treat the customer already has in hand.
+local function payFor(customer: Customer, data: Data, recipe: Recipes.Recipe, enchanted: boolean): string
+	local bonus = if customer.vip then VIP_BONUS else CUSTOMER_BONUS
+	local price = math.floor(Upgrades.sellPrice(recipe.sellPrice, data.upgrades, enchanted) * bonus + 0.5)
+	local tip = math.floor(price * Shop.comfort(data.owned, data.decor) * 0.01 + 0.5)
+	data.coins += price + tip
+	data.stats.sold += 1
+	data.stats.earned += price + tip
+	PlayerData.changed(customer.player)
+	local tipText = if tip > 0 then (" (+%d tip)"):format(tip) else ""
+	local who = if customer.vip then "VIP " .. customer.visitor.name else customer.visitor.name
+	return ("%s %s paid %d %s%s for %s %s"):format(customer.visitor.icon, who, price, Constants.CurrencyIcon, tipText, recipe.icon, recipe.name)
+end
+
+-- Serving at the counter: the treat comes out of the shop window.
 local function pay(customer: Customer): (boolean, string)
 	local data = PlayerData.get(customer.player)
 	local recipe = Recipes.ById[customer.recipeId]
@@ -212,16 +233,111 @@ local function pay(customer: Customer): (boolean, string)
 	else
 		return false, ("You don't have a %s yet. Bake one, then serve!"):format(recipe.name)
 	end
-	local bonus = if customer.vip then VIP_BONUS else CUSTOMER_BONUS
-	local price = math.floor(Upgrades.sellPrice(recipe.sellPrice, data.upgrades, enchanted) * bonus + 0.5)
-	local tip = math.floor(price * Shop.comfort(data.owned, data.decor) * 0.01 + 0.5)
-	data.coins += price + tip
-	data.stats.sold += 1
-	data.stats.earned += price + tip
+	return true, payFor(customer, data, recipe, enchanted)
+end
+
+-- Holds a little copy of the treat in the customer's hands, welded to them.
+local function carry(customer: Customer, recipeId: string)
+	local root = customer.model.PrimaryPart :: BasePart
+	local treat = TreatModels.build(recipeId, customer.model, root.CFrame * CFrame.new(0, -0.6, -1.1), 0.4)
+	for _, d in treat:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Anchored = false
+			d.Massless = true
+			d.CanCollide = false
+			d.CanQuery = false
+			local weld = Instance.new("WeldConstraint")
+			weld.Part0 = root
+			weld.Part1 = d
+			weld.Parent = d
+		end
+	end
+end
+
+local function clearBubble(customer: Customer)
+	local root = customer.model.PrimaryPart
+	local old = root and root:FindFirstChild("Order")
+	if old then
+		old:Destroy()
+	end
+end
+
+-- If the owner has treats out in a glass showcase, the customer walks over, picks one
+-- (their favourite if it's there), then takes it to the counter and pays by itself.
+-- Returns false if there was nothing to pick, so they order at the counter instead.
+local function browseShowcases(customer: Customer, origin: CFrame, state: State): boolean
+	local data = PlayerData.get(customer.player)
+	if not data then
+		return false
+	end
+	local favourite, anyKey = nil, nil
+	local keys = {}
+	for key, item in data.showcase do
+		if not state.reserved[key] then
+			table.insert(keys, key)
+			if item.recipeId == customer.recipeId then
+				favourite = key
+			end
+		end
+	end
+	if #keys == 0 then
+		return false
+	end
+	anyKey = keys[rng:NextInteger(1, #keys)]
+	local key = favourite or anyKey
+	local caseIndex = tonumber(string.match(key, "^(%d+):"))
+	if not caseIndex or not Showcase.Cases[caseIndex] then
+		return false
+	end
+	state.reserved[key] = true
+
+	walk(customer, { (origin * CFrame.new(Showcase.standPosition(caseIndex))).Position })
+	if customer.gone then
+		state.reserved[key] = nil
+		return true
+	end
+	face(customer, (origin * CFrame.new(Showcase.Cases[caseIndex].position)).Position)
+	local text, bar = bubble(customer)
+	local track = bar.Parent
+	if track and track:IsA("GuiObject") then
+		track.Visible = false
+	end
+	local peek = data.showcase[key]
+	local peekRecipe = if peek then Recipes.ById[peek.recipeId] else nil
+	text.Text = ("%s %s\n%s"):format(customer.visitor.icon, customer.visitor.name, if peekRecipe then ("Ooh, %s %s!"):format(peekRecipe.icon, peekRecipe.name) else "Hmm, what looks good...")
+	task.wait(1.8)
+	state.reserved[key] = nil
+	clearBubble(customer)
+
+	-- Still there? (The owner may have taken it back meanwhile.)
+	data = PlayerData.get(customer.player)
+	local item = if data then data.showcase[key] else nil
+	local recipe = if item then Recipes.ById[item.recipeId] else nil
+	if not data or not item or not recipe or customer.gone then
+		return false
+	end
+	data.showcase[key] = nil
 	PlayerData.changed(customer.player)
-	local tipText = if tip > 0 then (" (+%d tip)"):format(tip) else ""
-	local who = if customer.vip then "VIP " .. customer.visitor.name else customer.visitor.name
-	return true, ("%s %s paid %d %s%s"):format(customer.visitor.icon, who, price, Constants.CurrencyIcon, tipText)
+	customer.recipeId = recipe.id
+	carry(customer, recipe.id)
+
+	-- Over to the counter to pay.
+	walk(customer, { (origin * CFrame.new(SPOTS[customer.spot])).Position })
+	if customer.gone then
+		return true
+	end
+	face(customer, (origin * CFrame.new(0, 0, 0)).Position)
+	local message = payFor(customer, data, recipe, item.enchanted == true)
+	say(customer.player, message .. " (picked from your showcase)")
+	customer.served = true
+	local thanks = bubble(customer)
+	local thanksTrack = thanks.Parent and thanks.Parent:FindFirstChildWhichIsA("Frame")
+	if thanksTrack then
+		thanksTrack.Visible = false
+	end
+	thanks.Text = ("💖 %s"):format(customer.visitor.thanks)
+	task.wait(2.5)
+	return true
 end
 
 local function visit(player: Player, plot: Model, state: State, spot: number)
@@ -250,9 +366,32 @@ local function visit(player: Player, plot: Model, state: State, spot: number)
 	for i = 2, #ENTRY do
 		table.insert(route, (origin * CFrame.new(ENTRY[i])).Position)
 	end
-	local standAt = (origin * CFrame.new(SPOTS[spot])).Position
-	table.insert(route, standAt)
 	walk(customer, route)
+	if customer.gone then
+		return
+	end
+
+	local function leave()
+		local out = { (origin * CFrame.new(0, 0, 20)).Position, (origin * CFrame.new(0, 0, 30)).Position, (origin * CFrame.new(ENTRY[2])).Position, (origin * CFrame.new(ENTRY[1])).Position }
+		walk(customer, out)
+		customer.gone = true
+		model:Destroy()
+		local index = table.find(state.customers, customer)
+		if index then
+			table.remove(state.customers, index)
+		end
+	end
+
+	-- First stop: the glass showcases, if anything is in them.
+	if browseShowcases(customer, origin, state) then
+		if not customer.gone then
+			leave()
+		end
+		return
+	end
+
+	-- Nothing in the showcases: order at the counter instead.
+	walk(customer, { (origin * CFrame.new(SPOTS[spot])).Position })
 	if customer.gone then
 		return
 	end
@@ -302,14 +441,7 @@ local function visit(player: Player, plot: Model, state: State, spot: number)
 	task.wait(2.5)
 
 	-- Leave the way they came.
-	local out = { (origin * CFrame.new(0, 0, 20)).Position, (origin * CFrame.new(0, 0, 30)).Position, (origin * CFrame.new(ENTRY[2])).Position, (origin * CFrame.new(ENTRY[1])).Position }
-	walk(customer, out)
-	customer.gone = true
-	model:Destroy()
-	local index = table.find(state.customers, customer)
-	if index then
-		table.remove(state.customers, index)
-	end
+	leave()
 end
 
 local function freeSpot(state: State, seats: number): number?
@@ -356,7 +488,7 @@ function Customers.start(notifyEvent: RemoteEvent)
 				if data then
 					local state = states[player]
 					if not state then
-						state = { nextAt = now + FIRST_VISIT, customers = {} }
+						state = { nextAt = now + FIRST_VISIT, customers = {}, reserved = {} }
 						states[player] = state
 					end
 					if DayNight.isNight() then

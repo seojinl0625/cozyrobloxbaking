@@ -27,6 +27,7 @@ local Build = require(script.Parent:WaitForChild("Build"))
 local TreatModels = require(script.Parent:WaitForChild("TreatModels"))
 local Village = require(script.Parent:WaitForChild("Village"))
 local Rooms = require(script.Parent:WaitForChild("Rooms"))
+local Showcase = require(script.Parent:WaitForChild("Showcase"))
 
 local part, ball, cylinder, light = Build.part, Build.ball, Build.cylinder, Build.light
 local sparkleEmitter, station, ghost = Build.sparkleEmitter, Build.station, Build.ghost
@@ -726,6 +727,9 @@ function BuildBakery.buildCottage(): Model
 	cabinWindow(bakery, 10, halfD)
 	kitchenNooks(bakery, halfW)
 	Rooms.build(bakery)
+	for index in Showcase.Cases do
+		Showcase.build(bakery, CFrame.new(), index) -- Services/Plots shows the ones you own
+	end
 
 	-- Braided rugs: a round welcome rug where you appear, and a long one by the counter.
 	cylinder(bakery, "WelcomeRug", 0.1, 9, Vector3.new(0, 0.12, 15), Palette.Gingham, Enum.Material.Fabric).CanCollide = false

@@ -144,13 +144,17 @@ local function hookPrompt(prompt: Instance)
 			end
 		end
 		if (prompt:GetAttribute("Quick") == true or stationId == "Bed") and Bakery.QuickStations[stationId :: string] then
-			local ok, message = Bakery.handle(player, "Quick", stationId, holder:GetAttribute("GardenBed"))
+			local ok, message = Bakery.handle(player, "Quick", stationId, holder:GetAttribute("GardenBed") or holder:GetAttribute("CaseIndex"))
 			if message then
 				notify:FireClient(player, message)
 			end
 			if ok then
 				task.spawn(sparkle, stationId, player)
 			end
+			return
+		end
+		if stationId == "Case" then
+			openPanel:FireClient(player, "Display") -- the showcases are managed from the shop window tab
 			return
 		end
 		if stationId == "Stall" then

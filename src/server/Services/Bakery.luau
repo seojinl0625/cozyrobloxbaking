@@ -28,6 +28,7 @@ local CURRENCY = Constants.CurrencyName:lower()
 local rng = Random.new()
 
 local DayNight = require(script.Parent:WaitForChild("DayNight"))
+local Showcase = require(script.Parent.Parent:WaitForChild("World"):WaitForChild("Showcase"))
 
 local Bakery = {}
 
@@ -329,6 +330,77 @@ function actions.BuyItem(_player, data, itemId)
 	return true, ("%s %s is yours!"):format(item.icon, item.name)
 end
 
+-- Glass showcases ----------------------------------------------------------------------
+-- Treats move from the shop window into a case's slots; visitors take them from there.
+
+local function caseKey(case: number, slot: number): string
+	return ("%d:%d"):format(case, slot)
+end
+
+-- Fills every empty slot in a case from the shop window, mixing the treats up so the
+-- case looks varied (ordinary treats first, then Enchanted ones).
+function actions.StockCase(_player, data, caseIndex)
+	if not isWholeNumber(caseIndex, 1, Upgrades.showcaseCount(data.upgrades)) then
+		return false, "Buy that showcase first"
+	end
+	local slots = Upgrades.showcaseSlots(data.upgrades)
+	local placed = 0
+	for _, pile in { { map = data.goods, enchanted = false }, { map = data.enchanted, enchanted = true } } do
+		local progress = true
+		while progress do
+			progress = false
+			for _, recipe in Recipes.List do
+				if (pile.map[recipe.id] or 0) > 0 then
+					local free: number? = nil
+					for slot = 1, slots do
+						if not data.showcase[caseKey(caseIndex, slot)] then
+							free = slot
+							break
+						end
+					end
+					if not free then
+						break
+					end
+					add(pile.map, recipe.id, -1)
+					data.showcase[caseKey(caseIndex, free)] = { recipeId = recipe.id, enchanted = pile.enchanted or nil }
+					placed += 1
+					progress = true
+				end
+			end
+		end
+	end
+	if placed == 0 then
+		for slot = 1, slots do
+			if not data.showcase[caseKey(caseIndex, slot)] then
+				return false, "Your shop window is empty. Bake some treats first!"
+			end
+		end
+		return false, "This showcase is full"
+	end
+	return true, ("Set %d treat%s out in the showcase 🧁"):format(placed, if placed == 1 then "" else "s")
+end
+
+-- Takes every treat in a case back to the shop window.
+function actions.ClearCase(_player, data, caseIndex)
+	if not isWholeNumber(caseIndex, 1, Upgrades.showcaseCount(data.upgrades)) then
+		return false, "No such showcase"
+	end
+	local taken = 0
+	for slot = 1, Showcase.MaxSlots do
+		local key = caseKey(caseIndex, slot)
+		local item = data.showcase[key]
+		if item then
+			data.showcase[key] = nil
+			add(if item.enchanted then data.enchanted else data.goods, item.recipeId, 1)
+			taken += 1
+		end
+	end
+	if taken == 0 then
+		return false, "That showcase is already empty"
+	end
+	return true, ("Took %d treat%s back to the shop window"):format(taken, if taken == 1 then "" else "s")
+end
+
 -- The town market ------------------------------------------------------------------
 
 local stallParts: { [string]: BasePart }? = nil
@@ -546,6 +618,11 @@ quick.Garden = function(player: Player, data: Data, _extra: any): (boolean, stri
 	return false, message
 end
 
+-- E at a glass showcase: fill it from the shop window.
+quick.Case = function(player: Player, data: Data, caseIndex: any): (boolean, string?)
+	return actions.StockCase(player, data, caseIndex)
+end
+
 -- E at one garden bed: pick its crop if it's ripe.
 quick.Bed = function(_player: Player, data: Data, bed: any): (boolean, string?)
 	if not isWholeNumber(bed, 1, Upgrades.gardenBedCount(data.upgrades)) then
@@ -576,7 +653,7 @@ function actions.Quick(player, data, stationId, extra)
 end
 
 -- Stations whose E key does a quick action (the rest just open their menu).
-Bakery.QuickStations = { Pot = true, Oven = true, Garden = true, Bed = true }
+Bakery.QuickStations = { Pot = true, Oven = true, Garden = true, Bed = true, Case = true }
 
 local lastRequest: { [Player]: number } = {}
 

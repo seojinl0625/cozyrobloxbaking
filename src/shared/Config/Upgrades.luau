@@ -31,6 +31,24 @@ local list: { Upgrade } = {
 		maxLevel = 4,
 	},
 	{
+		id = "Showcases",
+		name = "Another Glass Showcase",
+		icon = "🧁",
+		description = "One more whimsical glass case where visitors pick their own treats.",
+		baseCost = 120,
+		growth = 2.6,
+		maxLevel = 3,
+	},
+	{
+		id = "ShowcaseShelves",
+		name = "Bigger Showcase Shelves",
+		icon = "🪟",
+		description = "Two more treat spots in every glass showcase.",
+		baseCost = 100,
+		growth = 2.5,
+		maxLevel = 2,
+	},
+	{
 		id = "OvenSpeed",
 		name = "Fire Sprite Helpers",
 		icon = "🧚",
@@ -107,6 +125,15 @@ function Upgrades.costFor(upgradeId: string, currentLevel: number): number?
 		return nil
 	end
 	return math.floor(upgrade.baseCost * upgrade.growth ^ currentLevel)
+end
+
+-- Glass showcases in the shop, and how many treats each one holds.
+function Upgrades.showcaseCount(levels: { [string]: number }): number
+	return 1 + (levels.Showcases or 0)
+end
+
+function Upgrades.showcaseSlots(levels: { [string]: number }): number
+	return 4 + 2 * (levels.ShowcaseShelves or 0)
 end
 
 -- How many batches of batter the mixing pot holds at once.

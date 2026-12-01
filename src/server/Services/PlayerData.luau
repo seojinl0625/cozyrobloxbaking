@@ -29,6 +29,11 @@ export type Pot = {
 	batches: number?, -- batches of batter in the pot (a Bigger Mixing Pot holds more)
 }
 
+export type ShowcaseItem = {
+	recipeId: string,
+	enchanted: boolean?,
+}
+
 export type Wish = {
 	customerId: string,
 	recipeId: string,
@@ -47,6 +52,7 @@ export type Data = {
 	pot: Pot,
 	owned: { [string]: boolean }, -- furniture, rooms (Config/Shop) and decorations (Config/Decor)
 	decor: { string }, -- decorations set out in the cottage, in spot order
+	showcase: { [string]: ShowcaseItem }, -- treats in the glass showcases, keyed "case:slot"
 	market: { cycle: number, bought: { [string]: number } }, -- purchases this restock
 	ovens: { [string]: Oven }, -- clay ovens, keyed by slot number as a string ("1", "2"...)
 	garden: { [string]: Plot }, -- keyed by bed number as a string
@@ -82,6 +88,7 @@ local function defaultData(): Data
 		pot = {},
 		owned = {},
 		decor = {},
+		showcase = {},
 		market = { cycle = 0, bought = {} },
 		ovens = {},
 		garden = {},
