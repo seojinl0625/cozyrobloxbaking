@@ -69,7 +69,8 @@ arm moved by client/Gestures, no animation uploads needed).
 top, fairy lights, a moon on top). Press **E** at a case to fill it from your shop window; the
 treats sit inside on little shelves. Visitors walk to a case, pick a treat (their favourite if
 it's there), carry it to the counter and pay by themselves. If the cases are empty they order
-at the counter as before. Buy more cases (up to 4) and bigger shelves (4, 6 or 8 treats per
+at the counter, but keep watching the cases: the moment you set a treat in one, they go and
+fetch it themselves and pay, so you never have to hand anything over. Buy more cases (up to 4) and bigger shelves (4, 6 or 8 treats per
 case) from the Shop Window tab or Cottage Plans.
 
 **Shop helpers:** hire woodland helpers with glimmer in the 🧑‍🍳 Staff tab. Each wears their own

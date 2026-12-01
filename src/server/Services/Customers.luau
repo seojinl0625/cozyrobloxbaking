@@ -437,64 +437,105 @@ local function visit(player: Player, plot: Model, state: State, spot: number)
 	end
 	face(customer, (origin * CFrame.new(0, 0, 0)).Position)
 
-	-- At the counter: show the order and a Serve prompt only the owner sees.
-	local text, bar = bubble(customer)
-	text.Text = ("%s %s\n\"%s\" %s %s, please!"):format(visitor.icon, visitor.name, visitor.greeting, recipe.icon, recipe.name)
-	local root = model.PrimaryPart :: BasePart
-	root:SetAttribute("BakeryStation", "Customer")
-	root:SetAttribute("Owner", player.UserId)
-	local prompt = Instance.new("ProximityPrompt")
-	prompt.ActionText = "Serve " .. recipe.name
-	prompt.ObjectText = visitor.name
-	prompt.HoldDuration = 0
-	prompt.MaxActivationDistance = 12
-	prompt.RequiresLineOfSight = false
-	prompt.Parent = root
-	prompt.Triggered:Connect(function(who)
-		if who ~= player or customer.served or customer.gone then
-			return
-		end
-		local ok, message = pay(customer)
-		if not ok then
-			say(player, message) -- only say something when it didn't work
-		end
-		if ok then
-			customer.served = true
-		end
-	end)
-	-- Only VIPs get a notification (they're in a hurry); everyone else has their bubble.
-	if vip then
-		say(player, ("⭐ VIP %s %s wants %s %s, quick!"):format(visitor.icon, visitor.name, recipe.icon, recipe.name))
-	end
-
+	-- At the counter: show the order and a Serve prompt only the owner sees. While they
+	-- wait, they keep an eye on the glass showcases: as soon as the owner sets a treat
+	-- in one, they go and fetch it themselves and pay (no handing over needed).
 	local waited = 0
-	local cashierTried = 0
-	while not customer.served and not customer.gone and waited < patience do
-		task.wait(0.5)
-		waited += 0.5
-		-- A hired Cashier serves them after a moment, if the treat is in the shop window.
-		local latest = PlayerData.get(player)
-		if latest and latest.workers.Cashier and waited >= 3 and waited - cashierTried >= 3 then
-			cashierTried = waited
-			local ok = pay(customer)
+	local root = model.PrimaryPart :: BasePart
+	while true do
+		local text, bar = bubble(customer)
+		text.Text = ("%s %s\n\"%s\" %s %s, please!"):format(visitor.icon, visitor.name, visitor.greeting, recipe.icon, recipe.name)
+		root:SetAttribute("BakeryStation", "Customer")
+		root:SetAttribute("Owner", player.UserId)
+		local prompt = Instance.new("ProximityPrompt")
+		prompt.ActionText = "Serve " .. recipe.name
+		prompt.ObjectText = visitor.name
+		prompt.HoldDuration = 0
+		prompt.MaxActivationDistance = 12
+		prompt.RequiresLineOfSight = false
+		prompt.Parent = root
+		prompt.Triggered:Connect(function(who)
+			if who ~= player or customer.served or customer.gone then
+				return
+			end
+			local ok, message = pay(customer)
+			if not ok then
+				say(player, message) -- only say something when it didn't work
+			end
 			if ok then
 				customer.served = true
-				Plots.workerSays(player, "Cashier", "Served " .. visitor.name .. " 🛎️")
 			end
+		end)
+		-- Only VIPs get a notification (they're in a hurry); everyone else has their bubble.
+		if vip and waited == 0 then
+			say(player, ("⭐ VIP %s %s wants %s %s, quick!"):format(visitor.icon, visitor.name, recipe.icon, recipe.name))
 		end
-		bar.Size = UDim2.fromScale(1 - waited / patience, 1)
-		bar.BackgroundColor3 = if waited > patience * 0.7 then Palette.RoseDeep else Palette.SageDark
+
+		local cashierTried = waited
+		local spotted = false
+		while not customer.served and not customer.gone and waited < patience do
+			task.wait(0.5)
+			waited += 0.5
+			local latest = PlayerData.get(player)
+			-- Something just went into a showcase? Go and get it.
+			if latest and waited % 1 == 0 then
+				for key in latest.showcase do
+					if not state.reserved[key] then
+						spotted = true
+						break
+					end
+				end
+				if spotted then
+					break
+				end
+			end
+			-- A hired Cashier serves them after a moment, if the treat is in the shop window.
+			if latest and latest.workers.Cashier and waited - cashierTried >= 3 then
+				cashierTried = waited
+				local ok = pay(customer)
+				if ok then
+					customer.served = true
+					Plots.workerSays(player, "Cashier", "Served " .. visitor.name .. " 🛎️")
+				end
+			end
+			bar.Size = UDim2.fromScale(1 - waited / patience, 1)
+			bar.BackgroundColor3 = if waited > patience * 0.7 then Palette.RoseDeep else Palette.SageDark
+		end
+		if customer.gone then
+			return
+		end
+		prompt:Destroy()
+		root:SetAttribute("BakeryStation", nil)
+
+		if spotted and not customer.served then
+			clearBubble(customer)
+			if browseShowcases(customer, origin, state) then
+				if not customer.gone then
+					leave()
+				end
+				return
+			end
+			if customer.gone then
+				return
+			end
+			-- Someone else got there first: back to the counter to keep waiting.
+			walk(customer, { (origin * CFrame.new(SPOTS[spot])).Position })
+			if customer.gone then
+				return
+			end
+			face(customer, (origin * CFrame.new(0, 0, 0)).Position)
+			clearBubble(customer)
+			continue
+		end
+
+		text.Text = if customer.served then ("💖 %s"):format(visitor.thanks) else "😔 Maybe next time..."
+		local track = bar.Parent
+		if track and track:IsA("GuiObject") then
+			track.Visible = false
+		end
+		task.wait(2.5)
+		break
 	end
-	if customer.gone then
-		return
-	end
-	prompt:Destroy()
-	text.Text = if customer.served then ("💖 %s"):format(visitor.thanks) else "😔 Maybe next time..."
-	local track = bar.Parent
-	if track and track:IsA("GuiObject") then
-		track.Visible = false
-	end
-	task.wait(2.5)
 
 	-- Leave the way they came.
 	leave()
