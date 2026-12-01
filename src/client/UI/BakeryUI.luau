@@ -13,6 +13,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
+local Workspace = game:GetService("Workspace")
 
 local Config = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config")
 local Palette = require(Config:WaitForChild("Palette"))
@@ -28,15 +29,15 @@ local Widgets = require(script.Parent:WaitForChild("Widgets"))
 type Request = (action: string, a: any?, b: any?) -> ()
 
 local PANELS = {
-	{ id = "Pantry", title = "Peddler's Cart", icon = "🧺" },
-	{ id = "Garden", title = "Enchanted Garden", icon = "🌱" },
-	{ id = "Pot", title = "Mixing Pot", icon = "🥣" },
-	{ id = "Oven", title = "Clay Ovens", icon = "🔥" },
-	{ id = "Display", title = "Shop Window", icon = "🧁" },
-	{ id = "Wishes", title = "Wishing Well", icon = "💌" },
-	{ id = "Recipes", title = "Recipe Spellbook", icon = "📖" },
-	{ id = "Upgrades", title = "Cottage Plans", icon = "🏡" },
-	{ id = "Shop", title = "Furniture & Rooms", icon = "🛋️" },
+	{ id = "Pantry", title = "Peddler's Cart", icon = "🧺", short = "Cart" },
+	{ id = "Garden", title = "Enchanted Garden", icon = "🌱", short = "Garden" },
+	{ id = "Pot", title = "Mixing Pot", icon = "🥣", short = "Mix" },
+	{ id = "Oven", title = "Clay Ovens", icon = "🔥", short = "Bake" },
+	{ id = "Display", title = "Shop Window", icon = "🧁", short = "Sell" },
+	{ id = "Wishes", title = "Wishing Well", icon = "💌", short = "Wishes" },
+	{ id = "Recipes", title = "Recipe Spellbook", icon = "📖", short = "Recipes" },
+	{ id = "Upgrades", title = "Cottage Plans", icon = "🏡", short = "Upgrades" },
+	{ id = "Shop", title = "Furniture & Rooms", icon = "🛋️", short = "Furnish" },
 }
 
 local CURRENCY = Constants.CurrencyIcon
@@ -506,6 +507,114 @@ end
 
 -- Construction -----------------------------------------------------------------
 
+-- Travel buttons -----------------------------------------------------------------
+-- Little buttons at the top of the screen that whisk you to your garden, back home,
+-- or to the town market. Moving your own character from the client is fine in Roblox
+-- (the client owns its character's physics), so no server request is needed.
+
+local function myStation(stationId: string): BasePart?
+	local userId = Players.LocalPlayer.UserId
+	local shared: BasePart? = nil
+	for _, d in Workspace:GetDescendants() do
+		if d:IsA("BasePart") and d:GetAttribute("BakeryStation") == stationId then
+			local owner = d:GetAttribute("Owner")
+			if owner == userId then
+				return d
+			elseif owner == nil and not shared then
+				shared = d
+			end
+		end
+	end
+	return shared
+end
+
+local function myHome(): SpawnLocation?
+	local userId = Players.LocalPlayer.UserId
+	for _, d in Workspace:GetDescendants() do
+		if d:IsA("Model") and d:GetAttribute("Owner") == userId then
+			local spawn = d:FindFirstChildWhichIsA("SpawnLocation", true)
+			if spawn then
+				return spawn
+			end
+		end
+	end
+	return nil
+end
+
+local function teleportTo(destination: CFrame?)
+	local character = Players.LocalPlayer.Character
+	if not destination or not character then
+		BakeryUI.toast("Can't find the way there yet. Try again in a moment!")
+		return
+	end
+	BakeryUI.close()
+	character:PivotTo(destination)
+end
+
+local GROUND_STAND = 3.5 -- character pivot height above flat ground
+
+-- Stand a few studs in front of a station's front face (+Z), looking at it.
+local function inFrontOf(target: BasePart?, distance: number): CFrame?
+	if not target then
+		return nil
+	end
+	local stand = (target.CFrame * CFrame.new(0, 0, distance)).Position
+	local at = Vector3.new(stand.X, GROUND_STAND, stand.Z) -- the village is all on flat ground
+	return CFrame.lookAt(at, Vector3.new(target.Position.X, at.Y, target.Position.Z))
+end
+
+local TRAVEL = {
+	{ icon = "🌱", label = "Garden", go = function(): CFrame?
+		return inFrontOf(myStation("Garden"), 5)
+	end },
+	{ icon = "🏡", label = "Home", go = function(): CFrame?
+		local spawn = myHome()
+		return if spawn then spawn.CFrame + Vector3.new(0, GROUND_STAND, 0) else nil
+	end },
+	{ icon = "🎪", label = "Market", go = function(): CFrame?
+		local well = myStation("Wishes")
+		if not well then
+			return nil
+		end
+		-- The market faces back down the lane (-X), so arrive on the lane side of the well.
+		local at = Vector3.new(well.Position.X - 10, GROUND_STAND, well.Position.Z)
+		return CFrame.lookAt(at, Vector3.new(well.Position.X, GROUND_STAND, well.Position.Z))
+	end },
+}
+
+local function buildTravel()
+	local bar = Instance.new("Frame")
+	bar.Name = "Travel"
+	bar.BackgroundTransparency = 1
+	bar.AnchorPoint = Vector2.new(0.5, 0)
+	bar.Position = UDim2.new(0.5, 0, 0, 16)
+	bar.Size = UDim2.fromOffset(#TRAVEL * 118, 44)
+	bar.Parent = gui
+	local layout = Instance.new("UIListLayout")
+	layout.FillDirection = Enum.FillDirection.Horizontal
+	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	layout.Padding = UDim.new(0, 8)
+	layout.Parent = bar
+	for i, place in TRAVEL do
+		local b = Instance.new("TextButton")
+		b.Name = place.label
+		b.LayoutOrder = i
+		b.Size = UDim2.fromOffset(110, 44)
+		b.BackgroundColor3 = if i == 1 then Palette.Sage else Palette.Butter
+		b.Font = Widgets.HeadingFont
+		b.TextSize = 20
+		b.TextColor3 = if i == 1 then Palette.Butter else Palette.Ink
+		b.Text = ("%s %s"):format(place.icon, place.label)
+		b.AutoButtonColor = true
+		Widgets.corner(b, 22)
+		Widgets.gradientStroke(b, Palette.Gilt, Palette.Rose, 2)
+		b.Activated:Connect(function()
+			teleportTo(place.go())
+		end)
+		b.Parent = bar
+	end
+end
+
 local function buildHud()
 	local function pill(name: string, x: number, width: number): TextLabel
 		local frame = Instance.new("Frame")
@@ -530,7 +639,7 @@ local function buildHud()
 	bar.BackgroundTransparency = 1
 	bar.AnchorPoint = Vector2.new(0.5, 1)
 	bar.Position = UDim2.new(0.5, 0, 1, -16)
-	bar.Size = UDim2.fromOffset(#PANELS * 60, 54)
+	bar.Size = UDim2.fromOffset(#PANELS * 66, 64)
 	bar.Parent = gui
 	local layout = Instance.new("UIListLayout")
 	layout.FillDirection = Enum.FillDirection.Horizontal
@@ -541,12 +650,27 @@ local function buildHud()
 	for _, info in PANELS do
 		local b = Instance.new("TextButton")
 		b.Name = info.id
-		b.Size = UDim2.fromOffset(54, 54)
+		b.Size = UDim2.fromOffset(60, 64)
 		b.BackgroundColor3 = Palette.Sage
-		b.Text = info.icon
-		b.TextSize = 26
-		b.Font = Enum.Font.SourceSans
+		b.Text = ""
 		Widgets.corner(b, 16)
+		-- Icon on top, its name underneath so every button says what it does.
+		Widgets.label(b, info.icon, 26, {
+			Name = "Icon",
+			Size = UDim2.new(1, 0, 0, 38),
+			Position = UDim2.fromOffset(0, 3),
+			Font = Enum.Font.SourceSans,
+			TextXAlignment = Enum.TextXAlignment.Center,
+		})
+		Widgets.label(b, info.short, 12, {
+			Name = "Caption",
+			Size = UDim2.new(1, -4, 0, 16),
+			Position = UDim2.new(0, 2, 1, -21),
+			Font = Enum.Font.GothamBold,
+			TextColor3 = Palette.Butter,
+			TextScaled = true,
+			TextXAlignment = Enum.TextXAlignment.Center,
+		})
 		Widgets.stroke(b, Palette.Gilt, 2)
 		b.Activated:Connect(function()
 			if currentPanel == info.id then
@@ -557,6 +681,8 @@ local function buildHud()
 		end)
 		b.Parent = bar
 	end
+
+	buildTravel()
 end
 
 -- Drag a window around by its title bar (mouse or touch).

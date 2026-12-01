@@ -107,4 +107,24 @@ function Build.station(target: BasePart, stationId: string, actionText: string, 
 	return prompt
 end
 
+-- Gives a station a quick action: E (the station's own prompt) does the obvious next
+-- step right away (see Bakery's quick actions), and a second prompt on F opens the
+-- station's menu. Main reads the "Quick" attribute on the prompt.
+function Build.quickKeys(prompt: ProximityPrompt, menuText: string): ProximityPrompt
+	prompt:SetAttribute("Quick", true)
+	prompt.KeyboardKeyCode = Enum.KeyCode.E
+	local menu = Instance.new("ProximityPrompt")
+	menu.Name = "MenuPrompt"
+	menu.ActionText = menuText
+	menu.ObjectText = prompt.ObjectText
+	menu.KeyboardKeyCode = Enum.KeyCode.F
+	menu.GamepadKeyCode = Enum.KeyCode.ButtonY
+	menu.HoldDuration = 0
+	menu.MaxActivationDistance = prompt.MaxActivationDistance
+	menu.RequiresLineOfSight = false
+	menu.UIOffset = Vector2.new(0, 76) -- sit just under the E prompt
+	menu.Parent = prompt.Parent
+	return menu
+end
+
 return Build

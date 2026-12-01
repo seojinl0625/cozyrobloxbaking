@@ -87,7 +87,7 @@ function actions.StartMix(_player, data, recipeId)
 	for ingredientId, needed in recipe.ingredients do
 		add(data.ingredients, ingredientId, -needed)
 	end
-	data.pot = { recipeId = recipe.id, readyAt = os.time() + Constants.MixSeconds }
+	data.pot = { recipeId = recipe.id, readyAt = os.time() + Constants.MixSeconds, last = recipe.id }
 	return true, ("The spoon starts stirring %s batter all by itself..."):format(recipe.name)
 end
 
@@ -121,7 +121,7 @@ function actions.StartBake(_player, data, slot)
 	if data.ovens[key] then
 		return false, "That oven is busy"
 	end
-	data.pot = {}
+	data.pot = { last = recipe.id }
 	data.ovens[key] = {
 		recipeId = recipe.id,
 		readyAt = os.time() + Upgrades.bakeSeconds(recipe.bakeSeconds, data.upgrades),
@@ -323,6 +323,112 @@ function actions.LearnRecipe(_player, data, recipeId)
 	data.recipes[recipe.id] = true
 	return true, ("Learned %s!"):format(recipe.name)
 end
+
+-- Quick actions: pressing E at a station does the obvious next step without opening
+-- the menu (F still opens it). Each returns a message so the player always hears back.
+
+local function hasIngredients(data: Data, recipe: Recipes.Recipe): boolean
+	for ingredientId, needed in recipe.ingredients do
+		if count(data.ingredients, ingredientId) < needed then
+			return false
+		end
+	end
+	return true
+end
+
+-- The recipe E at the pot should mix: the last one again if possible, otherwise the
+-- best-selling learned recipe the pantry can make right now.
+local function quickRecipe(data: Data): (string?, string?)
+	local last = data.pot.last
+	local lastRecipe = if last then Recipes.ById[last] else nil
+	if lastRecipe and data.recipes[lastRecipe.id] and hasIngredients(data, lastRecipe) then
+		return lastRecipe.id, nil
+	end
+	local best = nil
+	for _, recipe in Recipes.List do
+		if data.recipes[recipe.id] and hasIngredients(data, recipe) and (not best or recipe.sellPrice > best.sellPrice) then
+			best = recipe
+		end
+	end
+	if best then
+		return best.id, nil
+	end
+	local wanted = lastRecipe or Recipes.ById[Recipes.StarterId]
+	return nil, ("Not enough ingredients for %s %s. Visit the Peddler's Cart or the garden!"):format(wanted.icon, wanted.name)
+end
+
+local function secondsLeft(readyAt: number): string
+	return ("%ds left"):format(math.max(1, readyAt - os.time()))
+end
+
+local quick: { [string]: (Player, Data) -> (boolean, string?) } = {}
+
+quick.Pot = function(player: Player, data: Data): (boolean, string?)
+	if data.pot.recipeId then
+		local recipe = Recipes.ById[data.pot.recipeId]
+		if os.time() < (data.pot.readyAt or 0) then
+			return false, ("The spoon is still stirring %s (%s)"):format(if recipe then recipe.name else "batter", secondsLeft(data.pot.readyAt or 0))
+		end
+		local ok, message = actions.StartBake(player, data, nil)
+		if ok then
+			return true, ("%s batter poured into the clay oven 🔥"):format(if recipe then recipe.name else "The")
+		end
+		return false, message
+	end
+	local recipeId, problem = quickRecipe(data)
+	if not recipeId then
+		return false, problem
+	end
+	return actions.StartMix(player, data, recipeId)
+end
+
+quick.Oven = function(player: Player, data: Data): (boolean, string?)
+	for slot = 1, Upgrades.ovenCount(data.upgrades) do
+		local oven = data.ovens[tostring(slot)]
+		if oven and os.time() >= oven.readyAt then
+			local _, enchantedMessage = actions.CollectAll(player, data)
+			return true, enchantedMessage or "Fresh from the oven! Your treats are in the shop window 🧁"
+		end
+	end
+	if data.pot.recipeId and os.time() >= (data.pot.readyAt or 0) then
+		local recipe = Recipes.ById[data.pot.recipeId]
+		local ok, message = actions.StartBake(player, data, nil)
+		if ok then
+			return true, ("%s is baking 🔥"):format(if recipe then recipe.name else "Your batter")
+		end
+		return false, message
+	end
+	local soonest: number? = nil
+	for _, oven in data.ovens do
+		soonest = if soonest then math.min(soonest, oven.readyAt) else oven.readyAt
+	end
+	if soonest then
+		return false, "Still baking: " .. secondsLeft(soonest)
+	end
+	if data.pot.recipeId then
+		return false, "The batter is still mixing: " .. secondsLeft(data.pot.readyAt or 0)
+	end
+	return false, "The oven is empty. Press E at the mixing pot to mix some batter first"
+end
+
+quick.Garden = function(player: Player, data: Data): (boolean, string?)
+	local ok, message = actions.HarvestAll(player, data)
+	if ok then
+		return true, "Harvested everything that was ripe 🌱"
+	end
+	return false, message
+end
+
+function actions.Quick(player, data, stationId)
+	local handler = if type(stationId) == "string" then quick[stationId] else nil
+	if not handler then
+		return false, "Nothing to do here"
+	end
+	return handler(player, data)
+end
+
+-- Stations whose E key does a quick action (the rest just open their menu).
+Bakery.QuickStations = { Pot = true, Oven = true, Garden = true }
 
 local lastRequest: { [Player]: number } = {}
 

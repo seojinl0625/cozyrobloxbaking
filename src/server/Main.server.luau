@@ -128,6 +128,18 @@ local function hookPrompt(prompt: Instance)
 			notify:FireClient(player, "This isn't your cottage. Yours has your name over the door!")
 			return
 		end
+		-- E at a quick station does the next step right away; everything else (and F)
+		-- opens the station's menu.
+		if prompt:GetAttribute("Quick") == true and Bakery.QuickStations[stationId :: string] then
+			local ok, message = Bakery.handle(player, "Quick", stationId)
+			if message then
+				notify:FireClient(player, message)
+			end
+			if ok then
+				task.spawn(sparkle, stationId, player)
+			end
+			return
+		end
 		openPanel:FireClient(player, stationId)
 	end)
 end

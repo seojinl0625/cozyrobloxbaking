@@ -42,6 +42,8 @@ export type Kit = {
 	smoke: ParticleEmitter,
 	readyGlow: ParticleEmitter,
 	status: TextLabel,
+	potPrompt: ProximityPrompt,
+	ovenPrompt: ProximityPrompt,
 	potTimer: Timer,
 	ovenTimer: Timer,
 }
@@ -58,7 +60,7 @@ local EMPTY_BATTER = Color3.fromRGB(240, 226, 200)
 
 local Equipment = {}
 
-local function buildPot(model: Model, at: CFrame, ownerId: number): (BasePart, PointLight, ParticleEmitter)
+local function buildPot(model: Model, at: CFrame, ownerId: number): (BasePart, PointLight, ParticleEmitter, ProximityPrompt)
 	-- Counter with a gingham skirt.
 	part(model, "NookCounter", Vector3.new(4.4, 3.4, 3.2), at * CFrame.new(-2.6, 1.7, -1.7), Palette.Sage, Enum.Material.Wood)
 	part(model, "NookCounterTop", Vector3.new(4.8, 0.4, 3.6), at * CFrame.new(-2.6, 3.6, -1.7), Palette.Oak, Enum.Material.Wood)
@@ -98,11 +100,12 @@ local function buildPot(model: Model, at: CFrame, ownerId: number): (BasePart, P
 
 	local prompt = Build.station(belly, "Pot", "Mix batter", Palette.Moonglow, "Enchanted Mixing Pot")
 	prompt.MaxActivationDistance = 9
+	Build.quickKeys(prompt, "Choose a recipe")
 	belly:SetAttribute("Owner", ownerId)
-	return liquid, liquidLight, swirl
+	return liquid, liquidLight, swirl, prompt
 end
 
-local function buildOven(model: Model, at: CFrame, ownerId: number): (BasePart, PointLight, ParticleEmitter, ParticleEmitter)
+local function buildOven(model: Model, at: CFrame, ownerId: number): (BasePart, PointLight, ParticleEmitter, ParticleEmitter, ProximityPrompt)
 	local base = at * CFrame.new(2.6, 0, -2.4)
 	part(model, "OvenPlinth", Vector3.new(4.4, 1.4, 4.4), base * CFrame.new(0, 0.7, 0), Palette.Stone, Enum.Material.Cobblestone)
 	local dome = ball(model, "ClayOven", Vector3.new(4.2, 4.6, 4.2), base * CFrame.new(0, 3.3, 0), Palette.Clay, Enum.Material.Plaster)
@@ -139,9 +142,10 @@ local function buildOven(model: Model, at: CFrame, ownerId: number): (BasePart, 
 
 	local prompt = Build.station(dome, "Oven", "Bake", Palette.Starlight, "Clay Oven")
 	prompt.MaxActivationDistance = 9
+	Build.quickKeys(prompt, "Open the ovens")
 	dome:SetAttribute("Owner", ownerId)
 	local readyGlow = Build.sparkleEmitter(dome, Palette.Starlight, 0, "ReadyGlow")
-	return fire, fireLight, smoke, readyGlow
+	return fire, fireLight, smoke, readyGlow, prompt
 end
 
 local function formatTime(seconds: number): string
@@ -239,8 +243,8 @@ function Equipment.build(at: CFrame, owner: Player, parent: Instance): Kit
 	model.Name = ("%sKitchen"):format(owner.Name)
 	model:SetAttribute("Owner", owner.UserId)
 
-	local liquid, liquidLight, swirl = buildPot(model, at, owner.UserId)
-	local fire, fireLight, smoke, readyGlow = buildOven(model, at, owner.UserId)
+	local liquid, liquidLight, swirl, potPrompt = buildPot(model, at, owner.UserId)
+	local fire, fireLight, smoke, readyGlow, ovenPrompt = buildOven(model, at, owner.UserId)
 	local potTimer = buildTimer(model, model:FindFirstChild("MixingPot") :: BasePart, 3)
 	local ovenTimer = buildTimer(model, model:FindFirstChild("ClayOven") :: BasePart, 4.8)
 	local status = buildPlaque(model, at, owner.DisplayName)
@@ -256,6 +260,8 @@ function Equipment.build(at: CFrame, owner: Player, parent: Instance): Kit
 		smoke = smoke,
 		readyGlow = readyGlow,
 		status = status,
+		potPrompt = potPrompt,
+		ovenPrompt = ovenPrompt,
 		potTimer = potTimer,
 		ovenTimer = ovenTimer,
 	}
@@ -286,6 +292,10 @@ function Equipment.update(kit: Kit, view: View)
 	local potText = if view.pot == "Mixing" then "🥣 stirring" elseif view.pot == "Ready" then "🥣 batter ready" else "🥣 empty"
 	local ovenText = if view.ready > 0 then ("🔥 %d ready!"):format(view.ready) elseif baking then ("🔥 %d/%d baking"):format(view.baking, view.ovens) else ("🔥 %d oven%s"):format(view.ovens, if view.ovens == 1 then "" else "s")
 	kit.status.Text = ("%s  ·  %s"):format(potText, ovenText)
+
+	-- What pressing E will do right now.
+	kit.potPrompt.ActionText = if view.pot == "Mixing" then "Stirring..." elseif view.pot == "Ready" then "Pour into oven" else "Mix batter"
+	kit.ovenPrompt.ActionText = if view.ready > 0 then "Collect treats" elseif view.pot == "Ready" then "Bake batter" elseif baking then "Baking..." else "Bake"
 
 	-- Countdown over the pot.
 	local pot = kit.potTimer

@@ -25,6 +25,7 @@ export type Plot = {
 export type Pot = {
 	recipeId: string?,
 	readyAt: number?, -- os.time() when the batter is mixed
+	last: string?, -- the last recipe mixed, so E at the pot can mix it again
 }
 
 export type Wish = {

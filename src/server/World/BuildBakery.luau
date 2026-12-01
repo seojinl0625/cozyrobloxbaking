@@ -61,6 +61,82 @@ local ROW_OFFSET = 75
 
 local BuildBakery = {}
 
+-- A whimsical brass cash register for the counter: a curly moon crest, a little bell,
+-- round piano keys, a side crank and a glowing "thank you" window facing the customers.
+-- `at` is the middle of the register's base, sitting on the counter top (+Z faces the door).
+local function cashRegister(parent: Instance, at: CFrame)
+	local model = Instance.new("Model")
+	model.Name = "CashRegister"
+	model.Parent = parent
+	local function bit(p: BasePart): BasePart
+		return ghost(p)
+	end
+	-- Walnut cash drawer with a little brass knob.
+	part(model, "Drawer", Vector3.new(3.4, 0.8, 2.4), at * CFrame.new(0, 0.4, 0), Palette.Walnut, Enum.Material.Wood)
+	bit(ball(model, "DrawerKnob", Vector3.new(0.3, 0.3, 0.3), at * CFrame.new(0, 0.4, 1.25), Palette.Gilt, Enum.Material.Metal))
+	-- Rounded brass body.
+	local body = part(model, "Body", Vector3.new(3, 1.7, 1.9), at * CFrame.new(0, 1.65, 0.15), Palette.Gilt, Enum.Material.Metal)
+	bit(part(model, "BodyTrim", Vector3.new(3.15, 0.18, 2.05), at * CFrame.new(0, 0.9, 0.15), Palette.HoneyGlaze, Enum.Material.Metal))
+	bit(part(model, "BodyTrim", Vector3.new(3.15, 0.18, 2.05), at * CFrame.new(0, 2.45, 0.15), Palette.HoneyGlaze, Enum.Material.Metal))
+	-- Slanted key deck on the baker's side, with three rows of round pastel keys.
+	local deck = bit(part(model, "KeyDeck", Vector3.new(2.9, 0.2, 1.3), at * CFrame.new(0, 1.35, -1.25) * CFrame.Angles(math.rad(-28), 0, 0), Palette.Cream, Enum.Material.SmoothPlastic))
+	local keyColors = { Palette.Rose, Palette.Mint, Palette.Butter, Palette.Lavender }
+	for row = 0, 2 do
+		for col = 0, 3 do
+			local key = deck.CFrame * CFrame.new(-1.05 + col * 0.7, 0.18, -0.4 + row * 0.4)
+			bit(cylinder(model, "Key", 0.16, 0.3, key, keyColors[(row + col) % 4 + 1], Enum.Material.SmoothPlastic))
+		end
+	end
+	-- "Thank you" window on top, glowing, facing the customers.
+	local window = bit(part(model, "Window", Vector3.new(2.2, 0.8, 0.25), at * CFrame.new(0, 2.95, 0.8), Palette.Butter, Enum.Material.Neon))
+	window.Transparency = 0.15
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Back
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 60
+	gui.LightInfluence = 0
+	gui.Parent = window
+	local thanks = Instance.new("TextLabel")
+	thanks.BackgroundTransparency = 1
+	thanks.Size = UDim2.fromScale(1, 1)
+	thanks.Font = Enum.Font.Fondamento
+	thanks.TextScaled = true
+	thanks.TextColor3 = Palette.Ink
+	thanks.Text = "✨ thank you ✨"
+	thanks.Parent = gui
+	bit(part(model, "WindowFrame", Vector3.new(2.5, 1.05, 0.2), at * CFrame.new(0, 2.95, 0.7), Palette.HoneyGlaze, Enum.Material.Metal))
+	-- Curly crest: two gilt scrolls holding a glowing crescent moon.
+	for _, side in { -1, 1 } do
+		bit(ball(model, "Scroll", Vector3.new(0.55, 0.55, 0.2), at * CFrame.new(side * 1.05, 3.6, 0.7), Palette.Gilt, Enum.Material.Metal))
+		bit(ball(model, "ScrollCurl", Vector3.new(0.3, 0.3, 0.22), at * CFrame.new(side * 1.35, 3.35, 0.7), Palette.HoneyGlaze, Enum.Material.Metal))
+	end
+	local moonAt = at * CFrame.new(0, 3.95, 0.7) * CFrame.Angles(0, math.rad(90), 0)
+	local moon = part(model, "Moon", Vector3.new(0.15, 1.1, 1.1), moonAt, Palette.Moonglow, Enum.Material.Neon)
+	moon.Shape = Enum.PartType.Cylinder
+	bit(moon)
+	-- A second disc, offset, carves the moon into a crescent.
+	local shade = part(model, "MoonShade", Vector3.new(0.17, 0.95, 0.95), moonAt * CFrame.new(0, 0.12, 0.28), Palette.Gilt, Enum.Material.Metal)
+	shade.Shape = Enum.PartType.Cylinder
+	bit(shade)
+	light(moon, Palette.Moonglow, 7, 0.6)
+	-- A tiny star hanging inside the crescent.
+	bit(ball(model, "Star", Vector3.new(0.22, 0.22, 0.22), at * CFrame.new(-0.2, 3.85, 0.8), Palette.Starlight, Enum.Material.Neon))
+	-- Side crank, the little bell on a curly stalk, and a pot of forget-me-nots.
+	bit(cylinder(model, "CrankAxle", 0.6, 0.18, at * CFrame.new(1.75, 1.7, 0.15) * CFrame.Angles(0, 0, math.rad(90)), Palette.HoneyGlaze, Enum.Material.Metal))
+	bit(part(model, "CrankArm", Vector3.new(0.15, 1, 0.15), at * CFrame.new(2.05, 1.35, 0.15), Palette.HoneyGlaze, Enum.Material.Metal))
+	bit(ball(model, "CrankHandle", Vector3.new(0.35, 0.35, 0.35), at * CFrame.new(2.2, 0.9, 0.15), Palette.Rose, Enum.Material.SmoothPlastic))
+	bit(part(model, "BellStalk", Vector3.new(0.1, 0.9, 0.1), at * CFrame.new(-1.9, 0.45, 0.6), Palette.Gilt, Enum.Material.Metal))
+	bit(ball(model, "Bell", Vector3.new(0.6, 0.5, 0.6), at * CFrame.new(-1.9, 1, 0.6), Palette.Gilt, Enum.Material.Metal))
+	bit(ball(model, "BellButton", Vector3.new(0.18, 0.18, 0.18), at * CFrame.new(-1.9, 1.27, 0.6), Palette.Rose, Enum.Material.SmoothPlastic))
+	bit(cylinder(model, "FlowerPot", 0.5, 0.55, at * CFrame.new(1.2, 2.8, -0.35), Palette.Clay, Enum.Material.Slate))
+	for i = 0, 4 do
+		local angle = i / 5 * math.pi * 2
+		bit(ball(model, "ForgetMeNot", Vector3.new(0.2, 0.2, 0.2), at * CFrame.new(1.2 + math.cos(angle) * 0.18, 3.15, -0.35 + math.sin(angle) * 0.18), Palette.Moonglow, Enum.Material.SmoothPlastic))
+	end
+	model.PrimaryPart = body
+	return model
+end
+
 local function sign(target: BasePart, face: Enum.NormalId, title: string, lines: { string }, textColor: Color3)
 	local gui = Instance.new("SurfaceGui")
 	gui.Face = face
@@ -258,7 +334,7 @@ local function buildGarden(bakery: Model, origin: Vector3)
 	local post = part(bakery, "GardenSign", Vector3.new(4, 2.4, 0.4), CFrame.new(x0 + 2.5, 3.6, z1 + 0.4), Palette.Walnut, Enum.Material.Wood)
 	part(bakery, "SignPost", Vector3.new(0.5, 3, 0.5), CFrame.new(x0 + 2.5, 1.5, z1 + 0.4), Palette.Walnut, Enum.Material.Wood)
 	sign(post, Enum.NormalId.Back, "Garden", { "plant & harvest" }, Palette.Butter)
-	station(post, "Garden", "Tend the garden", Palette.Moonglow)
+	Build.quickKeys(station(post, "Garden", "Harvest ripe crops", Palette.Moonglow), "Plant seeds")
 end
 
 local function fireflies(bakery: Model)
@@ -635,8 +711,7 @@ function BuildBakery.buildCottage(): Model
 	for i = 1, 4 do
 		glowingTreat(bakery, Vector3.new(-6.5 + (i - 1) * 3, 3.5, 4), Recipes.List[i])
 	end
-	local menu = part(bakery, "MenuBoard", Vector3.new(4, 3, 0.3), CFrame.new(6, 5.4, 4) * CFrame.Angles(math.rad(12), 0, 0), Palette.Chalkboard, Enum.Material.Slate)
-	sign(menu, Enum.NormalId.Back, "Fresh Magic", { "baked tonight" }, Palette.Chalk)
+	cashRegister(bakery, CFrame.new(6.1, 3.4, 4))
 	station(counter, "Display", "Sell treats")
 
 	-- Greenery and dried flowers hanging from the rafters.

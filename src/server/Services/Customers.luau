@@ -7,6 +7,9 @@
 -- have that treat in their shop window (ordinary first, then Enchanted). Customers pay
 -- a little more than the shop window does, plus a tip from Comfort. If nobody serves
 -- them before their patience runs out, they leave without buying.
+--
+-- About one visitor in five is a VIP (a gold star over their order and a sparkle
+-- trail): they won't wait as long, but they pay a lot more glimmer.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -25,11 +28,15 @@ local Visitors = require(Config:WaitForChild("Visitors"))
 local PlayerData = require(script.Parent:WaitForChild("PlayerData"))
 local Plots = require(script.Parent:WaitForChild("Plots"))
 local Characters = require(script.Parent.Parent:WaitForChild("World"):WaitForChild("Characters"))
+local Build = require(script.Parent.Parent:WaitForChild("World"):WaitForChild("Build"))
 
 type Data = PlayerData.Data
 
 local WALK_SPEED = 9
-local PATIENCE = 70 -- seconds a customer waits at the counter
+local PATIENCE = 110 -- seconds a regular customer waits at the counter
+local VIP_PATIENCE = 40 -- VIPs are in a hurry...
+local VIP_CHANCE = 0.2
+local VIP_BONUS = 2.5 -- ...but pay much more than the shop window
 local FIRST_VISIT = 12 -- seconds after joining
 local CUSTOMER_BONUS = 1.25 -- customers pay more than the shop window
 
@@ -54,6 +61,7 @@ type Customer = {
 	spot: number,
 	served: boolean,
 	gone: boolean,
+	vip: boolean,
 }
 
 type State = { nextAt: number, customers: { Customer } }
@@ -138,7 +146,23 @@ local function bubble(customer: Customer): (TextLabel, Frame)
 	corner.Parent = card
 	local stroke = Instance.new("UIStroke")
 	stroke.Color = Palette.Gilt
-	stroke.Thickness = 2
+	stroke.Thickness = if customer.vip then 4 else 2
+	if customer.vip then
+		card.BackgroundColor3 = Palette.Starlight
+		local star = Instance.new("TextLabel")
+		star.BackgroundColor3 = Palette.Gilt
+		star.Size = UDim2.fromOffset(64, 22)
+		star.Position = UDim2.new(0.5, -32, 0, -14)
+		star.Font = Enum.Font.GothamBold
+		star.TextSize = 14
+		star.TextColor3 = Palette.Butter
+		star.Text = "⭐ VIP"
+		star.ZIndex = 2
+		star.Parent = card
+		local starCorner = Instance.new("UICorner")
+		starCorner.CornerRadius = UDim.new(1, 0)
+		starCorner.Parent = star
+	end
 	stroke.Parent = card
 	local text = Instance.new("TextLabel")
 	text.BackgroundTransparency = 1
@@ -184,14 +208,16 @@ local function pay(customer: Customer): (boolean, string)
 	else
 		return false, ("You don't have a %s yet. Bake one, then serve!"):format(recipe.name)
 	end
-	local price = math.floor(Upgrades.sellPrice(recipe.sellPrice, data.upgrades, enchanted) * CUSTOMER_BONUS + 0.5)
+	local bonus = if customer.vip then VIP_BONUS else CUSTOMER_BONUS
+	local price = math.floor(Upgrades.sellPrice(recipe.sellPrice, data.upgrades, enchanted) * bonus + 0.5)
 	local tip = math.floor(price * Shop.comfort(data.owned) * 0.01 + 0.5)
 	data.coins += price + tip
 	data.stats.sold += 1
 	data.stats.earned += price + tip
 	PlayerData.changed(customer.player)
 	local tipText = if tip > 0 then (" (+%d tip)"):format(tip) else ""
-	return true, ("%s %s paid %d %s%s"):format(customer.visitor.icon, customer.visitor.name, price, Constants.CurrencyIcon, tipText)
+	local who = if customer.vip then "VIP " .. customer.visitor.name else customer.visitor.name
+	return true, ("%s %s paid %d %s%s"):format(customer.visitor.icon, who, price, Constants.CurrencyIcon, tipText)
 end
 
 local function visit(player: Player, plot: Model, state: State, spot: number)
@@ -208,7 +234,12 @@ local function visit(player: Player, plot: Model, state: State, spot: number)
 	model.Name = ("%s_%s"):format(visitor.id, player.Name)
 	model.Parent = folder
 
-	local customer: Customer = { player = player, visitor = visitor, recipeId = recipeId, model = model, spot = spot, served = false, gone = false }
+	local vip = rng:NextNumber() < VIP_CHANCE
+	local customer: Customer = { player = player, visitor = visitor, recipeId = recipeId, model = model, spot = spot, served = false, gone = false, vip = vip }
+	if vip then
+		Build.sparkleEmitter(model.PrimaryPart :: BasePart, Palette.Starlight, 6, "VipSparkle")
+	end
+	local patience = if vip then VIP_PATIENCE else PATIENCE
 	table.insert(state.customers, customer)
 
 	local route = {}
@@ -246,14 +277,14 @@ local function visit(player: Player, plot: Model, state: State, spot: number)
 			customer.served = true
 		end
 	end)
-	say(player, ("%s %s is at your counter and would like %s %s."):format(visitor.icon, visitor.name, recipe.icon, recipe.name))
+	say(player, ("%s%s %s is at your counter and would like %s %s."):format(if vip then "⭐ VIP " else "", visitor.icon, visitor.name, recipe.icon, recipe.name))
 
 	local waited = 0
-	while not customer.served and not customer.gone and waited < PATIENCE do
+	while not customer.served and not customer.gone and waited < patience do
 		task.wait(0.5)
 		waited += 0.5
-		bar.Size = UDim2.fromScale(1 - waited / PATIENCE, 1)
-		bar.BackgroundColor3 = if waited > PATIENCE * 0.7 then Palette.RoseDeep else Palette.SageDark
+		bar.Size = UDim2.fromScale(1 - waited / patience, 1)
+		bar.BackgroundColor3 = if waited > patience * 0.7 then Palette.RoseDeep else Palette.SageDark
 	end
 	if customer.gone then
 		return
