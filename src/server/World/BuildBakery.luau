@@ -24,6 +24,7 @@ local Recipes = require(Config:WaitForChild("Recipes"))
 local Constants = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Constants"))
 
 local Build = require(script.Parent:WaitForChild("Build"))
+local TreatModels = require(script.Parent:WaitForChild("TreatModels"))
 
 local part, ball, cylinder, light = Build.part, Build.ball, Build.cylinder, Build.light
 local sparkleEmitter, station, ghost = Build.sparkleEmitter, Build.station, Build.ghost
@@ -125,15 +126,19 @@ local function bush(parent: Instance, base: Vector3, flowerColor: Color3)
 	end
 end
 
--- A little treat on a cake stand with a soft glow in its own colour.
+-- A treat on a cake stand under a glass cloche, with a soft glow in its own colour.
 local function glowingTreat(parent: Instance, position: Vector3, recipe: Recipes.Recipe)
-	part(parent, "CakeStand", Vector3.new(1.6, 0.2, 1.6), CFrame.new(position), Palette.Butter, Enum.Material.SmoothPlastic)
-	local treat = ball(parent, recipe.id, Vector3.new(1.2, 0.8, 1.2), position + Vector3.new(0, 0.5, 0), recipe.glow, Enum.Material.SmoothPlastic)
-	light(treat, recipe.glow, 5, 0.6)
-	sparkleEmitter(treat, recipe.glow, 1.5)
-	local cloche = ball(parent, "Cloche", Vector3.new(1.8, 2, 1.8), position + Vector3.new(0, 0.7, 0), Palette.Moonglow, Enum.Material.Glass)
-	cloche.Transparency = 0.7
-	cloche.CanCollide = false
+	cylinder(parent, "CakeStandFoot", 0.5, 0.5, position + Vector3.new(0, -0.05, 0), Palette.Butter, Enum.Material.SmoothPlastic)
+	cylinder(parent, "CakeStand", 0.12, 2.4, position + Vector3.new(0, 0.2, 0), Palette.Butter, Enum.Material.SmoothPlastic)
+	TreatModels.build(recipe.id, parent, CFrame.new(position + Vector3.new(0, 0.26, 0)) * CFrame.Angles(0, math.rad(20), 0), 0.95)
+	local glow = part(parent, "TreatGlow", Vector3.new(0.2, 0.2, 0.2), CFrame.new(position + Vector3.new(0, 1, 0)), recipe.glow)
+	glow.Transparency = 1
+	ghost(glow)
+	light(glow, recipe.glow, 5, 0.6)
+	sparkleEmitter(glow, recipe.glow, 1.5)
+	local cloche = ball(parent, "Cloche", Vector3.new(2.6, 3, 2.6), position + Vector3.new(0, 0.9, 0), Palette.Moonglow, Enum.Material.Glass)
+	cloche.Transparency = 0.75
+	ghost(cloche)
 end
 
 local function buildRoof(bakery: Model, halfD: number)
@@ -368,14 +373,8 @@ local function fireplace(bakery: Model, halfD: number)
 	sparkleEmitter(fire, Palette.Starlight, 2, "Embers")
 
 	part(bakery, "Mantel", Vector3.new(12, 0.6, 2), CFrame.new(0, 6.2, z + 1.6), Palette.Walnut, Enum.Material.Wood)
-	for i, recipe in Recipes.List do
-		if i > 4 then
-			break
-		end
-		local x = -4.5 + (i - 1) * 3
-		local treat = ball(bakery, "MantelTreat", Vector3.new(1.2, 0.8, 1.2), Vector3.new(x, 6.9, z + 1.6), recipe.glow)
-		light(treat, recipe.glow, 4, 0.4)
-	end
+	-- A pink bakery tray of cookies on the mantel, like a picture-book shop.
+	TreatModels.tray(bakery, CFrame.new(0, 6.5, z + 1.6), { "SugarCookie", "GlazedCookie", "ChocolateChipCookie" }, 0.6)
 	for _, x in { -5.4, 5.4 } do
 		cylinder(bakery, "Candle", 1, 0.4, Vector3.new(x, 7, z + 1.6), Palette.Butter)
 		local flame = ball(bakery, "Flame", Vector3.new(0.25, 0.45, 0.25), Vector3.new(x, 7.7, z + 1.6), Palette.Starlight, Enum.Material.Neon)

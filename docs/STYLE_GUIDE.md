@@ -50,8 +50,12 @@ magical they feel.
 - **Roofs:** Thatch-coloured, thick and soft (placeholder uses Grass material).
 - **Stone:** Cobblestone for the hearth, chimney and well; Slate for stepping stones.
 - **Fabric:** Gingham skirts and rugs; linen sacks.
-- **Treats:** smooth, rounded, pastel, each in its own glow colour, on a cake stand under a
-  glass cloche (glass at 60 to 70% transparency).
+- **Treats:** built from several small parts in `World/TreatModels`, matte SmoothPlastic,
+  soft rounded edges (a disc with a squashed dome on top), warm baked colours (Dough,
+  GoldenCrust, CrustDark, Chocolate) plus pastel icing, sprinkles and chips, like the pink
+  cookie tray in Seojin's inspiration photo. Each treat gets one small fairy-tale touch (a gold
+  star, a dewdrop, a toadstool cap). On display they sit on a cake stand under a glass cloche
+  (75% transparency) with a soft light in the treat's glow colour.
 - **Neon:** only for things that are actually glowing: bulbs, fire, windows at night,
   glowcaps, blooms in the garden, the wishing well water.
 - **Avoid:** Metal on large surfaces, pure white, pure black, saturated primary colours.
