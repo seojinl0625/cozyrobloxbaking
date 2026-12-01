@@ -301,7 +301,7 @@ local function timberFrame(bakery: Model, halfW: number, halfD: number)
 	ball(bakery, "Knob", Vector3.new(0.5, 0.5, 0.5), door.Position + Vector3.new(0.5, 0, 1.6), Palette.Gilt, Enum.Material.Metal)
 end
 
-local function buildGarden(bakery: Model, origin: Vector3)
+local function buildGarden(bakery: Model, origin: Vector3, houseX: number, yardFenceZ: number)
 	-- Eight raised beds (as many as the New Garden Bed upgrade allows), a picket fence
 	-- and a sign post (the station). Each bed's soil is its own little station: the
 	-- crop growing there is drawn on it by Services/Plots (see World/Crops), and E
@@ -343,19 +343,19 @@ local function buildGarden(bakery: Model, origin: Vector3)
 	end
 	local x0, z0 = origin.X - 4, origin.Z - 5
 	local x1, z1 = origin.X + 25, origin.Z + 14
+	-- One joined-up fence: from the cottage wall along the back of the garden, down
+	-- the far side to meet the front yard fence, plus a low fence in front of the beds
+	-- with a gap by the sign to walk in.
 	local function fence(from: Vector3, to: Vector3)
-		local length = (to - from).Magnitude
-		local mid = (from + to) / 2
-		local cf = CFrame.lookAt(mid, to)
-		part(bakery, "FenceRail", Vector3.new(0.3, 0.4, length), cf + Vector3.new(0, 1.8, 0), Palette.Cream, Enum.Material.Wood)
-		for i = 0, math.floor(length / 1.5) do
-			local p = from:Lerp(to, i / math.floor(length / 1.5))
-			part(bakery, "Picket", Vector3.new(0.5, 2.6, 0.3), CFrame.lookAt(p, p + (to - from).Unit) + Vector3.new(0, 1.3, 0), Palette.Cream, Enum.Material.Wood)
-		end
+		Village.picketFence(bakery, from, to)
 	end
-	fence(Vector3.new(x0, 0, z0), Vector3.new(x1, 0, z0))
-	fence(Vector3.new(x1, 0, z0), Vector3.new(x1, 0, z1))
+	fence(Vector3.new(houseX, 0, z0), Vector3.new(x1, 0, z0))
+	fence(Vector3.new(x1, 0, z0), Vector3.new(x1, 0, yardFenceZ))
 	fence(Vector3.new(x1, 0, z1), Vector3.new(x0 + 6, 0, z1))
+	-- Corner posts where fences meet.
+	for _, corner in { Vector3.new(houseX, 0, z0), Vector3.new(x1, 0, z0), Vector3.new(x1, 0, z1), Vector3.new(x1, 0, yardFenceZ) } do
+		part(bakery, "FencePost", Vector3.new(0.8, 3, 0.8), CFrame.new(corner + Vector3.new(0, 1.5, 0)), Palette.Cream, Enum.Material.Wood)
+	end
 
 	local post = part(bakery, "GardenSign", Vector3.new(4, 2.4, 0.4), CFrame.new(x0 + 2.5, 3.6, z1 + 0.4), Palette.Walnut, Enum.Material.Wood)
 	part(bakery, "SignPost", Vector3.new(0.5, 3, 0.5), CFrame.new(x0 + 2.5, 1.5, z1 + 0.4), Palette.Walnut, Enum.Material.Wood)
@@ -787,7 +787,7 @@ function BuildBakery.buildCottage(): Model
 
 	-- Outside: the garden, a front yard down to the lane, toadstools and trees.
 	-- (The wishing well is in the town market now.)
-	buildGarden(bakery, Vector3.new(halfW + 10, 0, halfD - 6))
+	buildGarden(bakery, Vector3.new(halfW + 10, 0, halfD - 6), halfW + 0.5, Village.yardFenceZ(ROW_OFFSET))
 	Village.frontYard(bakery, halfW, halfD, ROW_OFFSET)
 	openSign(bakery, CFrame.new(7, 0, halfD + 5))
 	toadstool(bakery, Vector3.new(-42, 0, 36), 1.6, Palette.Toadstool)

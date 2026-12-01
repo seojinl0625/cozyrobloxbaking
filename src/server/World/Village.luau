@@ -527,8 +527,16 @@ end
 -- The front yard of a cottage (cottage-local coordinates, door facing +Z): a stone path
 -- to the lane with flower beds on both sides, a picket fence with a gate, a mailbox,
 -- a bench, and trees around the house.
+function Village.yardFenceZ(laneZ: number): number
+	return laneZ - 14
+end
+
+-- How far the yard fence reaches on each side (the garden side is wider).
+Village.YardLeft = 22 -- past the cottage's left wall
+Village.YardRight = 35 -- past the right wall, to the far side of the garden
+
 function Village.frontYard(parent: Instance, halfW: number, halfD: number, laneZ: number)
-	local fenceZ = laneZ - 14
+	local fenceZ = Village.yardFenceZ(laneZ)
 	for i = 0, math.floor((fenceZ - halfD - 2) / 3.2) do
 		local z = halfD + 3 + i * 3.2
 		local stone = cylinder(parent, "SteppingStone", 0.3, 2.6, Vector3.new(math.sin(i * 0.7) * 1.2, -0.35, z), Palette.Stone, Enum.Material.Slate)
@@ -543,8 +551,17 @@ function Village.frontYard(parent: Instance, halfW: number, halfD: number, laneZ
 		end
 	end
 	-- Fence along the front with a gate gap for the path.
-	Village.picketFence(parent, Vector3.new(-halfW - 22, 0, fenceZ), Vector3.new(-3.5, 0, fenceZ))
-	Village.picketFence(parent, Vector3.new(3.5, 0, fenceZ), Vector3.new(halfW + 22, 0, fenceZ))
+	local left, right = -halfW - Village.YardLeft, halfW + Village.YardRight
+	Village.picketFence(parent, Vector3.new(left, 0, fenceZ), Vector3.new(-3.5, 0, fenceZ))
+	Village.picketFence(parent, Vector3.new(3.5, 0, fenceZ), Vector3.new(right, 0, fenceZ))
+	-- The left side closes back to the cottage wall (behind where the Tea Room goes);
+	-- the garden fence closes the right side (World/BuildBakery).
+	local backZ = -2
+	Village.picketFence(parent, Vector3.new(left, 0, fenceZ), Vector3.new(left, 0, backZ))
+	Village.picketFence(parent, Vector3.new(left, 0, backZ), Vector3.new(-halfW - 0.5, 0, backZ))
+	for _, corner in { Vector3.new(left, 0, fenceZ), Vector3.new(left, 0, backZ), Vector3.new(-halfW - 0.5, 0, backZ) } do
+		part(parent, "FencePost", Vector3.new(0.8, 3, 0.8), CFrame.new(corner + Vector3.new(0, 1.5, 0)), Palette.Cream, Enum.Material.Wood)
+	end
 	for _, x in { -3.5, 3.5 } do
 		part(parent, "GatePost", Vector3.new(0.8, 3.6, 0.8), CFrame.new(x, 1.8, fenceZ), Palette.Cream, Enum.Material.Wood)
 		ghost(ball(parent, "GatePostCap", Vector3.new(1, 1, 1), Vector3.new(x, 3.9, fenceZ), Palette.Cream, Enum.Material.Wood))
