@@ -9,7 +9,10 @@ folk who live in the wood. See [docs/CONCEPT.md](docs/CONCEPT.md) for the full c
 
 1. **Peddler's Cart**: buy everyday basics (flour, butter, eggs...) with ✨ glimmer.
 2. **Enchanted Garden**: plant seeds for strawberries, red beans, cocoa, pistachios and matcha.
-   They keep growing while you're away.
+   They keep growing while you're away, and you can watch them grow: each crop is its own
+   plant (a strawberry clump, a bean vine up a cane, a cocoa tree, a pistachio tree, a tea
+   bush) that goes from seeded soil to sprout, young plant, flowers and finally fruit. A tag
+   over each bed shows the time left. Press **E** at a ripe bed to pick it.
 3. **Enchanted Mixing Pot**: mix ingredients into batter (the spoon stirs itself).
 4. **Clay Oven**: bake the batter. Sometimes it comes out **Enchanted** 💫 and sells for 3x.
 5. **Wishing Well**: storybook customers leave wish letters. Granting one pays more than
@@ -27,7 +30,8 @@ folk who live in the wood. See [docs/CONCEPT.md](docs/CONCEPT.md) for the full c
    walks up the lane, through your gate and to your counter: Red Riding Hood, a woodcutter, a
    gingerbread man, a bear, a frog prince, a fairy godmother, a cat in boots, Goldilocks. Their
    order floats over their head with a patience bar. Press E to serve them from your shop window
-   for 25% more than the window price, plus a comfort tip. If they wait too long, they leave.
+   for 25% more than the window price (VIPs pay 2.5x), plus a comfort tip. If they wait too
+   long, they leave.
 
 Inside, the cabin isn't a plain box: a bay window seat, a stone inglenook by the fireplace,
 an L-shaped kitchen nook, and side doors that open onto the sunroom and tea room once bought.
@@ -39,6 +43,12 @@ dangling from the rafters, their own enchanted mixing pot and clay oven, and eve
 station. Everyone starts with the same glimmer and ingredients. There are 6 cottages
 (`Constants.PlotCount`), so set **Max Players to 6** in Game Settings. You can walk over and
 visit a neighbour, but only the owner can use a cottage's stations.
+
+**Quick keys:** at the mixing pot, clay oven and garden, **E** does the next step right away
+(mix your last recipe, pour the batter into the oven, bake, collect, harvest) and **F** opens
+the menu. Regular visitors wait about two minutes; about one in five is a ⭐ VIP who only waits
+40 seconds but pays 2.5x. Buttons at the top of the screen take you to your Garden, Home or the
+Market, and every button in the bottom bar has a label.
 
 Each station is a ProximityPrompt in the world, and also a shortcut button at the bottom of
 the screen that opens its tab in the storybook window. Progress saves with DataStores.
@@ -78,6 +88,7 @@ src/
                      Equipment: the enchanted mixing pot and clay oven models
                      Rooms: bay window, inglenook, shop furniture and rooms
                      Characters: the fairy-tale visitor models
+                     Crops: each garden crop's plant at every growth stage
                      Village: yard, lane props, town market, wishing well
                      TreatModels: the treat models on trays and in cloches
                      Build: shared part helpers

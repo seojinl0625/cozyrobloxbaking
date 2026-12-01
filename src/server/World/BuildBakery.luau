@@ -301,22 +301,47 @@ local function timberFrame(bakery: Model, halfW: number, halfD: number)
 end
 
 local function buildGarden(bakery: Model, origin: Vector3)
-	-- Six raised beds, a picket fence and a sign post (the station).
+	-- Eight raised beds (as many as the New Garden Bed upgrade allows), a picket fence
+	-- and a sign post (the station). Each bed's soil is its own little station: the
+	-- crop growing there is drawn on it by Services/Plots (see World/Crops), and E
+	-- picks it when it's ripe.
 	for row = 0, 1 do
-		for col = 0, 2 do
+		for col = 0, 3 do
+			local index = row * 4 + col + 1
 			local center = origin + Vector3.new(col * 7, 0, row * 9)
 			part(bakery, "GardenBed", Vector3.new(5, 1.2, 7), CFrame.new(center + Vector3.new(0, 0.1, 0)), Palette.Oak, Enum.Material.WoodPlanks)
-			part(bakery, "Soil", Vector3.new(4.4, 0.4, 6.4), CFrame.new(center + Vector3.new(0, 0.8, 0)), Palette.Soil, Enum.Material.Ground)
-			for i = 0, 3 do
-				local sprout = center + Vector3.new((i % 2 - 0.5) * 2, 1.5, (i // 2 - 0.5) * 3)
-				ball(bakery, "Sprout", Vector3.new(1.2, 1.2, 1.2), sprout, Palette.Moss, Enum.Material.Grass)
-				local bloom = ball(bakery, "Bloom", Vector3.new(0.5, 0.5, 0.5), sprout + Vector3.new(0, 0.7, 0), if (row + col + i) % 3 == 0 then Palette.Moonglow else Palette.Rose, Enum.Material.Neon)
-				bloom.CanCollide = false
-			end
+			local soil = part(bakery, "Soil", Vector3.new(4.4, 0.4, 6.4), CFrame.new(center + Vector3.new(0, 0.8, 0)), Palette.Soil, Enum.Material.Ground)
+			soil.Name = ("GardenBed%d"):format(index)
+			soil:SetAttribute("GardenBed", index)
+			soil:SetAttribute("CropId", "")
+			local prompt = station(soil, "Bed", "Plant a seed", Palette.Moonglow, ("Garden bed %d"):format(index))
+			prompt.MaxActivationDistance = 7
+			prompt.UIOffset = Vector2.new(0, -20)
+			-- What's growing and how long is left, floating over the bed.
+			local tag = Instance.new("BillboardGui")
+			tag.Name = "GrowTag"
+			tag.Size = UDim2.fromOffset(120, 30)
+			tag.StudsOffset = Vector3.new(0, 4.2, 0)
+			tag.MaxDistance = 45
+			tag.LightInfluence = 0
+			tag.Enabled = false
+			tag.Parent = soil
+			local label = Instance.new("TextLabel")
+			label.Name = "Text"
+			label.Size = UDim2.fromScale(1, 1)
+			label.BackgroundColor3 = Palette.Butter
+			label.BackgroundTransparency = 0.1
+			label.Font = Enum.Font.FredokaOne
+			label.TextSize = 16
+			label.TextColor3 = Palette.Ink
+			label.Parent = tag
+			local corner = Instance.new("UICorner")
+			corner.CornerRadius = UDim.new(1, 0)
+			corner.Parent = label
 		end
 	end
 	local x0, z0 = origin.X - 4, origin.Z - 5
-	local x1, z1 = origin.X + 18, origin.Z + 14
+	local x1, z1 = origin.X + 25, origin.Z + 14
 	local function fence(from: Vector3, to: Vector3)
 		local length = (to - from).Magnitude
 		local mid = (from + to) / 2

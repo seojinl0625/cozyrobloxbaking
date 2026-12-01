@@ -18,11 +18,24 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Recipes = require(Shared:WaitForChild("Config"):WaitForChild("Recipes"))
 local Upgrades = require(Shared:WaitForChild("Config"):WaitForChild("Upgrades"))
+local Ingredients = require(Shared:WaitForChild("Config"):WaitForChild("Ingredients"))
 
 local PlayerData = require(script.Parent:WaitForChild("PlayerData"))
 local Equipment = require(script.Parent.Parent:WaitForChild("World"):WaitForChild("Equipment"))
+local Crops = require(script.Parent.Parent:WaitForChild("World"):WaitForChild("Crops"))
 
 type Data = PlayerData.Data
+
+-- One raised garden bed: its soil (the station), the plants drawn on it, and the
+-- floating tag with the crop and time left.
+type Bed = {
+	soil: BasePart,
+	prompt: ProximityPrompt?,
+	tag: BillboardGui?,
+	label: TextLabel?,
+	plants: Model?,
+	key: string?, -- what's drawn now ("crop:stage", "empty", "locked"), to skip rebuilds
+}
 
 type Plot = {
 	model: Model,
@@ -35,6 +48,7 @@ type Plot = {
 	items: { [string]: Model }, -- shop furniture and rooms, shown once bought
 	locks: { [string]: Model }, -- locked doors in front of rooms not bought yet
 	shownKey: string?, -- which items are currently shown, to skip needless work
+	beds: { [number]: Bed },
 }
 
 local VACANT = 0
@@ -52,6 +66,7 @@ local function scan(model: Model): Plot
 	local signs: { TextLabel } = {}
 	local items: { [string]: Model } = {}
 	local locks: { [string]: Model } = {}
+	local beds: { [number]: Bed } = {}
 	for _, descendant in model:GetDescendants() do
 		if descendant:IsA("Model") then
 			local itemId = descendant:GetAttribute("ShopItem")
@@ -71,6 +86,18 @@ local function scan(model: Model): Plot
 			if descendant:GetAttribute("BakeryStation") ~= nil then
 				table.insert(stations, descendant)
 			end
+			local bedIndex = descendant:GetAttribute("GardenBed")
+			if type(bedIndex) == "number" then
+				local tag = descendant:FindFirstChild("GrowTag")
+				beds[bedIndex] = {
+					soil = descendant,
+					prompt = descendant:FindFirstChildWhichIsA("ProximityPrompt"),
+					tag = if tag and tag:IsA("BillboardGui") then tag else nil,
+					label = if tag then tag:FindFirstChildWhichIsA("TextLabel") else nil,
+					plants = nil,
+					key = nil,
+				}
+			end
 		elseif descendant:IsA("TextLabel") and descendant.Name == "OwnerName" then
 			table.insert(signs, descendant)
 		end
@@ -89,6 +116,7 @@ local function scan(model: Model): Plot
 		items = items,
 		locks = locks,
 		shownKey = nil,
+		beds = beds,
 		owner = nil,
 		kit = nil,
 	}
@@ -146,6 +174,72 @@ local function showItems(plot: Plot, owned: { [string]: boolean })
 	end
 	for id, model in plot.locks do
 		setShown(model, owned[id] ~= true)
+	end
+end
+
+local function clock(seconds: number): string
+	seconds = math.max(0, math.ceil(seconds))
+	return ("%d:%02d"):format(seconds // 60, seconds % 60)
+end
+
+-- Draws every garden bed from the owner's data (nil for an empty cottage): the
+-- crop's plants at their growth stage, the floating tag, and what E does there.
+local function showGarden(plot: Plot, data: Data?)
+	local now = os.time()
+	local bedCount = if data then Upgrades.gardenBedCount(data.upgrades) else 0
+	for index, bed in plot.beds do
+		local growing = if data then data.garden[tostring(index)] else nil
+		local crop = if growing then Ingredients.ById[growing.cropId] else nil
+		local key, stage, left = "empty", 0, 0
+		if not data then
+			key = "vacant"
+		elseif index > bedCount then
+			key = "locked"
+		elseif growing and crop then
+			local total = Upgrades.growSeconds(crop.growSeconds :: number, data.upgrades)
+			left = growing.readyAt - now
+			stage = Crops.stageFor(1 - left / math.max(total, 1))
+			key = ("%s:%d"):format(crop.id, stage)
+		end
+
+		if key ~= bed.key then
+			bed.key = key
+			if bed.plants then
+				bed.plants:Destroy()
+				bed.plants = nil
+			end
+			if crop and stage > 0 then
+				local soilTop = bed.soil.CFrame * CFrame.new(0, bed.soil.Size.Y / 2, 0)
+				bed.plants = Crops.build(crop.id, stage, bed.soil, soilTop)
+			end
+			bed.soil:SetAttribute("CropId", if crop and stage > 0 then crop.id else "")
+			bed.soil:SetAttribute("Ready", stage >= Crops.Stages)
+			bed.soil:SetAttribute("Locked", key == "locked")
+			bed.soil.Color = if key == "locked" then Color3.fromRGB(150, 128, 108) else Color3.fromRGB(96, 70, 52)
+		end
+
+		-- The tag and prompt text change every second while something grows.
+		local tagText: string? = nil
+		local action = "Plant a seed"
+		if key == "locked" then
+			tagText = "🔒 New Garden Bed"
+			action = "Unlock this bed"
+		elseif crop and stage >= Crops.Stages then
+			tagText = ("%s Ready to pick!"):format(crop.icon)
+			action = "Pick " .. crop.name
+		elseif crop then
+			tagText = ("%s %s  %s"):format(crop.icon, Crops.StageNames[stage], clock(left))
+			action = ("%s growing (%s)"):format(crop.name, clock(left))
+		end
+		if bed.tag then
+			bed.tag.Enabled = tagText ~= nil
+		end
+		if bed.label and tagText then
+			bed.label.Text = tagText
+		end
+		if bed.prompt then
+			bed.prompt.ActionText = action
+		end
 	end
 end
 
@@ -242,6 +336,7 @@ local function release(player: Player)
 	end
 	setOwner(plot, nil)
 	showItems(plot, {})
+	showGarden(plot, nil)
 end
 
 -- Repaint a player's pot and oven from their latest data (called on every change).
@@ -252,6 +347,7 @@ function Plots.refresh(player: Player, data: Data)
 	end
 	if plot then
 		showItems(plot, data.owned)
+		showGarden(plot, data)
 	end
 end
 
@@ -270,6 +366,7 @@ function Plots.start(models: { Model })
 		table.insert(plots, plot)
 		setOwner(plot, nil)
 		showItems(plot, {})
+		showGarden(plot, nil)
 	end
 
 	Players.PlayerAdded:Connect(claim)

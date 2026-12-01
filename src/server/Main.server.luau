@@ -130,8 +130,18 @@ local function hookPrompt(prompt: Instance)
 		end
 		-- E at a quick station does the next step right away; everything else (and F)
 		-- opens the station's menu.
-		if prompt:GetAttribute("Quick") == true and Bakery.QuickStations[stationId :: string] then
-			local ok, message = Bakery.handle(player, "Quick", stationId)
+		if stationId == "Bed" and holder:GetAttribute("Ready") ~= true then
+			local cropId = holder:GetAttribute("CropId")
+			if holder:GetAttribute("Locked") == true then
+				openPanel:FireClient(player, "Upgrades")
+				return
+			elseif cropId == nil or cropId == "" then
+				openPanel:FireClient(player, "Garden") -- empty bed: choose a seed
+				return
+			end
+		end
+		if (prompt:GetAttribute("Quick") == true or stationId == "Bed") and Bakery.QuickStations[stationId :: string] then
+			local ok, message = Bakery.handle(player, "Quick", stationId, holder:GetAttribute("GardenBed"))
 			if message then
 				notify:FireClient(player, message)
 			end

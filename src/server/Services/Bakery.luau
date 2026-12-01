@@ -361,9 +361,9 @@ local function secondsLeft(readyAt: number): string
 	return ("%ds left"):format(math.max(1, readyAt - os.time()))
 end
 
-local quick: { [string]: (Player, Data) -> (boolean, string?) } = {}
+local quick: { [string]: (Player, Data, any) -> (boolean, string?) } = {}
 
-quick.Pot = function(player: Player, data: Data): (boolean, string?)
+quick.Pot = function(player: Player, data: Data, _extra: any): (boolean, string?)
 	if data.pot.recipeId then
 		local recipe = Recipes.ById[data.pot.recipeId]
 		if os.time() < (data.pot.readyAt or 0) then
@@ -382,7 +382,7 @@ quick.Pot = function(player: Player, data: Data): (boolean, string?)
 	return actions.StartMix(player, data, recipeId)
 end
 
-quick.Oven = function(player: Player, data: Data): (boolean, string?)
+quick.Oven = function(player: Player, data: Data, _extra: any): (boolean, string?)
 	for slot = 1, Upgrades.ovenCount(data.upgrades) do
 		local oven = data.ovens[tostring(slot)]
 		if oven and os.time() >= oven.readyAt then
@@ -411,7 +411,7 @@ quick.Oven = function(player: Player, data: Data): (boolean, string?)
 	return false, "The oven is empty. Press E at the mixing pot to mix some batter first"
 end
 
-quick.Garden = function(player: Player, data: Data): (boolean, string?)
+quick.Garden = function(player: Player, data: Data, _extra: any): (boolean, string?)
 	local ok, message = actions.HarvestAll(player, data)
 	if ok then
 		return true, "Harvested everything that was ripe 🌱"
@@ -419,16 +419,37 @@ quick.Garden = function(player: Player, data: Data): (boolean, string?)
 	return false, message
 end
 
-function actions.Quick(player, data, stationId)
+-- E at one garden bed: pick its crop if it's ripe.
+quick.Bed = function(_player: Player, data: Data, bed: any): (boolean, string?)
+	if not isWholeNumber(bed, 1, Upgrades.gardenBedCount(data.upgrades)) then
+		return false, "Buy this bed in Cottage Plans first"
+	end
+	local key = tostring(bed)
+	local growing = data.garden[key]
+	local crop = if growing then Ingredients.ById[growing.cropId] else nil
+	if not growing or not crop then
+		return false, "Nothing is planted here yet"
+	end
+	if os.time() < growing.readyAt then
+		local left = growing.readyAt - os.time()
+		return false, ("%s %s will be ready in %d:%02d"):format(crop.icon, crop.name, left // 60, left % 60)
+	end
+	data.garden[key] = nil
+	local amount = crop.yield or 1
+	add(data.ingredients, crop.id, amount)
+	return true, ("Picked %d %s %s!"):format(amount, crop.icon, crop.name)
+end
+
+function actions.Quick(player, data, stationId, extra)
 	local handler = if type(stationId) == "string" then quick[stationId] else nil
 	if not handler then
 		return false, "Nothing to do here"
 	end
-	return handler(player, data)
+	return handler(player, data, extra)
 end
 
 -- Stations whose E key does a quick action (the rest just open their menu).
-Bakery.QuickStations = { Pot = true, Oven = true, Garden = true }
+Bakery.QuickStations = { Pot = true, Oven = true, Garden = true, Bed = true }
 
 local lastRequest: { [Player]: number } = {}
 
