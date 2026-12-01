@@ -94,25 +94,42 @@ local function viewFor(data: Data): Equipment.View
 	local now = os.time()
 	local potState: Equipment.PotState = "Empty"
 	local potColor: Color3? = nil
+	local potName: string? = nil
+	local potLeft = 0
 	local recipeId = data.pot.recipeId
 	local recipe = if recipeId then Recipes.ById[recipeId] else nil
 	if recipe then
-		potState = if now >= (data.pot.readyAt or 0) then "Ready" else "Mixing"
+		potLeft = (data.pot.readyAt or 0) - now
+		potState = if potLeft <= 0 then "Ready" else "Mixing"
 		potColor = recipe.glow
+		potName = recipe.name
 	end
 	local ovenCount = Upgrades.ovenCount(data.upgrades)
 	local baking, ready = 0, 0
+	local ovenTimers: { Equipment.OvenTimer } = {}
 	for slot = 1, ovenCount do
 		local oven = data.ovens[tostring(slot)]
 		if oven then
-			if now >= oven.readyAt then
+			local left = oven.readyAt - now
+			if left <= 0 then
 				ready += 1
 			else
 				baking += 1
 			end
+			local baked = Recipes.ById[oven.recipeId]
+			table.insert(ovenTimers, { icon = if baked then baked.icon else "🍞", left = left })
 		end
 	end
-	return { pot = potState, potColor = potColor, ovens = ovenCount, baking = baking, ready = ready }
+	return {
+		pot = potState,
+		potColor = potColor,
+		potName = potName,
+		potLeft = potLeft,
+		ovenTimers = ovenTimers,
+		ovens = ovenCount,
+		baking = baking,
+		ready = ready,
+	}
 end
 
 local function claim(player: Player)

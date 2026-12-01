@@ -16,9 +16,17 @@ local part, ball, cylinder, light, ghost = Build.part, Build.ball, Build.cylinde
 
 export type PotState = "Empty" | "Mixing" | "Ready"
 
+export type OvenTimer = {
+	icon: string,
+	left: number, -- seconds until done; 0 or less means ready
+}
+
 export type View = {
 	pot: PotState,
 	potColor: Color3?, -- glow of the batter in the pot
+	potName: string?, -- the treat being mixed
+	potLeft: number, -- seconds of mixing left
+	ovenTimers: { OvenTimer }, -- one per busy oven
 	ovens: number, -- how many ovens the player owns
 	baking: number,
 	ready: number,
@@ -34,6 +42,16 @@ export type Kit = {
 	smoke: ParticleEmitter,
 	readyGlow: ParticleEmitter,
 	status: TextLabel,
+	potTimer: Timer,
+	ovenTimer: Timer,
+}
+
+-- A small floating card above the pot or oven with a countdown, visible to anyone
+-- nearby, so you can glance at it after closing the menu or walking away.
+export type Timer = {
+	gui: BillboardGui,
+	title: TextLabel,
+	time: TextLabel,
 }
 
 local EMPTY_BATTER = Color3.fromRGB(240, 226, 200)
@@ -126,8 +144,61 @@ local function buildOven(model: Model, at: CFrame, ownerId: number): (BasePart, 
 	return fire, fireLight, smoke, readyGlow
 end
 
+local function formatTime(seconds: number): string
+	seconds = math.max(0, math.ceil(seconds))
+	return ("%d:%02d"):format(seconds // 60, seconds % 60)
+end
+
+local function buildTimer(model: Model, adornee: BasePart, height: number): Timer
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "Timer"
+	gui.Adornee = adornee
+	gui.StudsOffsetWorldSpace = Vector3.new(0, height, 0)
+	gui.Size = UDim2.fromOffset(170, 54)
+	gui.MaxDistance = 80
+	gui.LightInfluence = 0
+	gui.Enabled = false
+	gui.Parent = model
+
+	local card = Instance.new("Frame")
+	card.Size = UDim2.fromScale(1, 1)
+	card.BackgroundColor3 = Palette.Twilight
+	card.BackgroundTransparency = 0.1
+	card.Parent = gui
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 12)
+	corner.Parent = card
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = Palette.Gilt
+	stroke.Thickness = 2
+	stroke.Parent = card
+
+	local title = Instance.new("TextLabel")
+	title.BackgroundTransparency = 1
+	title.Position = UDim2.fromOffset(6, 3)
+	title.Size = UDim2.new(1, -12, 0, 18)
+	title.Font = Enum.Font.GothamMedium
+	title.TextSize = 13
+	title.TextColor3 = Palette.Moonglow
+	title.TextTruncate = Enum.TextTruncate.AtEnd
+	title.Text = ""
+	title.Parent = card
+
+	local time = Instance.new("TextLabel")
+	time.BackgroundTransparency = 1
+	time.Position = UDim2.fromOffset(6, 21)
+	time.Size = UDim2.new(1, -12, 0, 30)
+	time.Font = Enum.Font.FredokaOne
+	time.TextSize = 24
+	time.TextColor3 = Palette.Starlight
+	time.TextScaled = false
+	time.Text = ""
+	time.Parent = card
+	return { gui = gui, title = title, time = time }
+end
+
 local function buildPlaque(model: Model, at: CFrame, ownerName: string): TextLabel
-	local anchor = part(model, "NameAnchor", Vector3.new(0.2, 0.2, 0.2), at * CFrame.new(0, 7.6, -2), Palette.Oak)
+	local anchor = part(model, "NameAnchor", Vector3.new(0.2, 0.2, 0.2), at * CFrame.new(0, 11, -1.5), Palette.Oak)
 	anchor.Transparency = 1
 	ghost(anchor)
 	local billboard = Instance.new("BillboardGui")
@@ -170,6 +241,8 @@ function Equipment.build(at: CFrame, owner: Player, parent: Instance): Kit
 
 	local liquid, liquidLight, swirl = buildPot(model, at, owner.UserId)
 	local fire, fireLight, smoke, readyGlow = buildOven(model, at, owner.UserId)
+	local potTimer = buildTimer(model, model:FindFirstChild("MixingPot") :: BasePart, 3)
+	local ovenTimer = buildTimer(model, model:FindFirstChild("ClayOven") :: BasePart, 4.8)
 	local status = buildPlaque(model, at, owner.DisplayName)
 
 	model.Parent = parent
@@ -183,6 +256,8 @@ function Equipment.build(at: CFrame, owner: Player, parent: Instance): Kit
 		smoke = smoke,
 		readyGlow = readyGlow,
 		status = status,
+		potTimer = potTimer,
+		ovenTimer = ovenTimer,
 	}
 end
 
@@ -211,6 +286,38 @@ function Equipment.update(kit: Kit, view: View)
 	local potText = if view.pot == "Mixing" then "🥣 stirring" elseif view.pot == "Ready" then "🥣 batter ready" else "🥣 empty"
 	local ovenText = if view.ready > 0 then ("🔥 %d ready!"):format(view.ready) elseif baking then ("🔥 %d/%d baking"):format(view.baking, view.ovens) else ("🔥 %d oven%s"):format(view.ovens, if view.ovens == 1 then "" else "s")
 	kit.status.Text = ("%s  ·  %s"):format(potText, ovenText)
+
+	-- Countdown over the pot.
+	local pot = kit.potTimer
+	pot.gui.Enabled = view.pot ~= "Empty"
+	if view.pot == "Mixing" then
+		pot.title.Text = ("🥣 Mixing %s"):format(view.potName or "batter")
+		pot.time.Text = formatTime(view.potLeft)
+	elseif view.pot == "Ready" then
+		pot.title.Text = ("🥣 %s batter"):format(view.potName or "The")
+		pot.time.Text = "Ready to bake!"
+	end
+
+	-- Countdown over the oven: every busy oven, soonest first.
+	local oven = kit.ovenTimer
+	oven.gui.Enabled = #view.ovenTimers > 0
+	if #view.ovenTimers > 0 then
+		local timers = table.clone(view.ovenTimers)
+		table.sort(timers, function(a, b)
+			return a.left < b.left
+		end)
+		local parts = {}
+		for i, timer in timers do
+			if i > 3 then
+				break
+			end
+			table.insert(parts, ("%s %s"):format(timer.icon, if timer.left <= 0 then "Ready!" else formatTime(timer.left)))
+		end
+		oven.title.Text = if timers[1].left <= 0 then "🔥 Clay oven: collect me!" else "🔥 Baking"
+		oven.time.Text = table.concat(parts, "  ")
+		oven.time.TextSize = if #parts > 1 then 18 else 24
+		oven.gui.Size = UDim2.fromOffset(if #parts > 1 then 90 * #parts + 20 else 170, 54)
+	end
 end
 
 function Equipment.destroy(kit: Kit)
