@@ -9,20 +9,37 @@ local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Constants = require(Shared:WaitForChild("Constants"))
+local Recipes = require(Shared:WaitForChild("Config"):WaitForChild("Recipes"))
 
 export type Oven = {
 	recipeId: string,
 	readyAt: number, -- os.time() when it finishes; keeps baking while offline
 }
 
+export type Plot = {
+	cropId: string,
+	readyAt: number, -- os.time() when it can be harvested; keeps growing while offline
+}
+
+export type Wish = {
+	customerId: string,
+	recipeId: string,
+	amount: number,
+	reward: number,
+	reason: string,
+}
+
 export type Data = {
-	coins: number,
+	coins: number, -- shown to players as Glimmer
 	ingredients: { [string]: number },
-	goods: { [string]: number },
+	goods: { [string]: number }, -- ordinary treats waiting in the shop window
+	enchanted: { [string]: number }, -- Enchanted treats, sell for more
 	upgrades: { [string]: number },
 	recipes: { [string]: boolean },
 	ovens: { [string]: Oven }, -- keyed by slot number as a string ("1", "2"...)
-	stats: { baked: number, sold: number, earned: number },
+	garden: { [string]: Plot }, -- keyed by bed number as a string
+	wishes: { Wish },
+	stats: { baked: number, sold: number, earned: number, wishes: number, enchanted: number },
 }
 
 local PlayerData = {}
@@ -45,12 +62,15 @@ local listeners: { (Player, Data) -> () } = {}
 local function defaultData(): Data
 	return {
 		coins = Constants.StartingCoins,
-		ingredients = {},
+		ingredients = table.clone(Constants.StartingIngredients),
 		goods = {},
+		enchanted = {},
 		upgrades = {},
-		recipes = { PlainLoaf = true },
+		recipes = { [Recipes.StarterId] = true },
 		ovens = {},
-		stats = { baked = 0, sold = 0, earned = 0 },
+		garden = {},
+		wishes = {},
+		stats = { baked = 0, sold = 0, earned = 0, wishes = 0, enchanted = 0 },
 	}
 end
 
@@ -61,11 +81,22 @@ local function reconcile(saved: any): Data
 		return data
 	end
 	for key, value in saved do
-		if (data :: any)[key] ~= nil and type(value) == type((data :: any)[key]) then
+		local default = (data :: any)[key]
+		if default == nil or type(value) ~= type(default) then
+			continue
+		end
+		if key == "stats" then
+			-- Merge so stats added later start at their default.
+			for statKey, statValue in value do
+				if type(statValue) == "number" then
+					(data.stats :: any)[statKey] = statValue
+				end
+			end
+		else
 			(data :: any)[key] = value
 		end
 	end
-	data.recipes.PlainLoaf = true
+	data.recipes[Recipes.StarterId] = true
 	return data
 end
 

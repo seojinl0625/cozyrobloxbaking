@@ -7,6 +7,7 @@ local Palette = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("C
 
 local Widgets = {}
 
+Widgets.TitleFont = Enum.Font.Fondamento -- storybook titles only, never small text
 Widgets.HeadingFont = Enum.Font.FredokaOne
 Widgets.BodyFont = Enum.Font.GothamMedium
 
@@ -58,9 +59,9 @@ function Widgets.button(parent: Instance, text: string, enabled: boolean, onClic
 	b.Font = Widgets.HeadingFont
 	b.TextSize = 18
 	b.Text = text
-	b.TextColor3 = if enabled then Palette.Butter else Palette.Parchment
-	b.BackgroundColor3 = if enabled then Palette.SageDark else Palette.Oak
-	b.BackgroundTransparency = if enabled then 0 else 0.35
+	b.TextColor3 = if enabled then Palette.Butter else Palette.Walnut
+	b.BackgroundColor3 = if enabled then Palette.SageDark else Palette.Parchment
+	b.BackgroundTransparency = 0
 	b.Size = UDim2.fromOffset(120, 40)
 	Widgets.corner(b, 10)
 	if enabled then
@@ -79,14 +80,15 @@ function Widgets.row(
 	subtitle: string,
 	buttonText: string?,
 	enabled: boolean,
-	onClick: (() -> ())?
+	onClick: (() -> ())?,
+	accent: Color3? -- a glow colour for magical things (treats, Enchanted goods)
 ): Frame
 	local row = Instance.new("Frame")
 	row.LayoutOrder = order
 	row.Size = UDim2.new(1, -8, 0, 64)
 	row.BackgroundColor3 = Palette.Butter
 	Widgets.corner(row, 12)
-	Widgets.stroke(row, Palette.Parchment, 2)
+	Widgets.stroke(row, accent or Palette.Parchment, if accent then 3 else 2)
 
 	local iconLabel = Widgets.label(row, icon, 30, {
 		Size = UDim2.fromOffset(48, 64),
@@ -103,6 +105,7 @@ function Widgets.row(
 		TextTruncate = Enum.TextTruncate.AtEnd,
 	})
 	Widgets.label(row, subtitle, 14, {
+		Name = "Subtitle",
 		Position = UDim2.fromOffset(60, 34),
 		Size = UDim2.new(1, -200, 0, 22),
 		TextColor3 = Palette.Walnut,

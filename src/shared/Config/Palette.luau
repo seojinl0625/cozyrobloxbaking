@@ -1,33 +1,47 @@
 --!strict
--- Colors pulled from the Pinterest moodboard. See docs/STYLE_GUIDE.md.
--- Use these everywhere instead of hard-coding Color3 values.
+-- Fairy-tale cottagecore palette. See docs/STYLE_GUIDE.md.
+-- The moodboard's warm cottage colours, plus a little twilight magic.
+-- Use these names everywhere instead of hard-coding Color3 values.
 
 local Palette = {
-	-- Walls and paper
+	-- Cottage walls and paper
 	Cream = Color3.fromRGB(246, 232, 210),
-	Butter = Color3.fromRGB(250, 241, 222),
-	Parchment = Color3.fromRGB(235, 220, 196),
+	Butter = Color3.fromRGB(252, 244, 226),
+	Parchment = Color3.fromRGB(236, 220, 192),
 
-	-- Cabinets and accents
-	Sage = Color3.fromRGB(171, 181, 138),
-	SageDark = Color3.fromRGB(122, 135, 96),
-	DustyTeal = Color3.fromRGB(92, 140, 136),
-
-	-- Wood
-	Oak = Color3.fromRGB(205, 160, 112),
-	Walnut = Color3.fromRGB(122, 84, 56),
-	Crust = Color3.fromRGB(196, 132, 74),
-
-	-- Fabric and plants
+	-- Garden greens
+	Sage = Color3.fromRGB(165, 182, 140),
+	SageDark = Color3.fromRGB(108, 126, 88),
+	Moss = Color3.fromRGB(92, 120, 72),
+	Leaf = Color3.fromRGB(78, 112, 64),
 	Gingham = Color3.fromRGB(196, 214, 200),
-	Leaf = Color3.fromRGB(86, 122, 70),
-	Lavender = Color3.fromRGB(164, 146, 196),
+
+	-- Wood, stone, straw and bread
+	Oak = Color3.fromRGB(202, 158, 110),
+	Walnut = Color3.fromRGB(114, 80, 56),
+	Stone = Color3.fromRGB(176, 166, 154),
+	Thatch = Color3.fromRGB(198, 164, 104),
+	Crust = Color3.fromRGB(204, 140, 80),
+	Soil = Color3.fromRGB(96, 70, 52),
+
+	-- Flowers, berries and toadstools
+	Rose = Color3.fromRGB(234, 172, 182),
+	RoseDeep = Color3.fromRGB(194, 108, 128),
+	Lavender = Color3.fromRGB(184, 166, 218),
+	Toadstool = Color3.fromRGB(198, 74, 66),
 	Berry = Color3.fromRGB(196, 72, 72),
 
-	-- Chalkboard and text
+	-- Magic
+	Gilt = Color3.fromRGB(214, 176, 100), -- storybook gold trim
+	Starlight = Color3.fromRGB(255, 226, 150), -- sparkles, fireflies
+	Moonglow = Color3.fromRGB(232, 230, 255), -- soft silver-lilac glow
+	Twilight = Color3.fromRGB(70, 64, 112), -- dusk sky, wish letters, toasts
+	NightInk = Color3.fromRGB(42, 40, 66),
+
+	-- Chalkboards and text
 	Chalkboard = Color3.fromRGB(46, 50, 46),
-	Chalk = Color3.fromRGB(240, 236, 226),
-	Ink = Color3.fromRGB(74, 56, 44),
+	Chalk = Color3.fromRGB(244, 238, 228),
+	Ink = Color3.fromRGB(78, 58, 56),
 
 	-- Light
 	Bulb = Color3.fromRGB(255, 204, 140),
