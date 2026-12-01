@@ -90,6 +90,51 @@ function Gestures.play(player: Player, kind: Kind, glow: Color3?)
 	end)
 end
 
+-- A little lump of an ingredient tumbles into the player's mixing pot with a splash.
+local DROP_COLORS: { [string]: Color3 } = {
+	Flour = Color3.fromRGB(250, 248, 240),
+	RiceFlour = Color3.fromRGB(245, 244, 238),
+	Butter = Color3.fromRGB(246, 222, 130),
+	Eggs = Color3.fromRGB(244, 230, 206),
+	Milk = Color3.fromRGB(252, 252, 248),
+	Sugar = Color3.fromRGB(255, 255, 255),
+	Honey = Color3.fromRGB(222, 150, 34),
+	Strawberries = Color3.fromRGB(214, 48, 64),
+	RedBeans = Color3.fromRGB(128, 36, 40),
+	Cocoa = Color3.fromRGB(96, 58, 36),
+	Pistachios = Color3.fromRGB(150, 190, 90),
+	Matcha = Color3.fromRGB(120, 170, 80),
+}
+
+function Gestures.drop(player: Player, ingredientId: string)
+	local Workspace = game:GetService("Workspace")
+	local kitchen = Workspace:FindFirstChild(("%sKitchen"):format(player.Name), true)
+	local pot = kitchen and kitchen:FindFirstChild("MixingPot", true)
+	if not pot or not pot:IsA("BasePart") then
+		return
+	end
+	local color = DROP_COLORS[ingredientId] or Palette.Butter
+	local top = pot.Position + Vector3.new(0, pot.Size.Y / 2, 0)
+	local lump = Build.ghost(Build.ball(Workspace, "DroppedIngredient", Vector3.new(0.6, 0.5, 0.6), top + Vector3.new(0, 3.5, 0), color, Enum.Material.SmoothPlastic))
+	task.spawn(function()
+		local steps = 10
+		for i = 1, steps do
+			task.wait(0.04)
+			local t = i / steps
+			lump.CFrame = CFrame.new(top + Vector3.new(0, 3.5 * (1 - t * t), 0)) * CFrame.Angles(t * 3, t * 2, 0)
+		end
+		lump:Destroy()
+		local splash = Instance.new("Attachment")
+		splash.Position = pot.CFrame:PointToObjectSpace(top)
+		splash.Parent = pot
+		local puff = Build.sparkleEmitter(splash, color, 0, "Splash")
+		puff:Emit(12)
+		task.delay(1.5, function()
+			splash:Destroy()
+		end)
+	end)
+end
+
 function Gestures.start(gestureEvent: RemoteEvent)
 	remote = gestureEvent
 end

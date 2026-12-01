@@ -55,8 +55,7 @@ end)
 openPanel.OnClientEvent:Connect(function(panelId: string, stallId: string?)
 	if panelId == "Market" then
 		BakeryUI.openMarket(stallId)
-	elseif panelId == "PickRecipe" then
-		BakeryUI.pickRecipe()
+
 	else
 		BakeryUI.open(panelId)
 	end

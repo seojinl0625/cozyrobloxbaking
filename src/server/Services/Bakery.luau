@@ -117,6 +117,126 @@ function actions.StartMix(_player, data, recipeId, wanted)
 	return true, ("The spoon starts stirring %s batter all by itself..."):format(recipe.name)
 end
 
+-- Mixing by hand: pick a recipe at the pot, drop its ingredients in one at a time,
+-- then mix. (StartMix above does it all at once; only shop workers use that.)
+
+local function potBusy(data: Data): string?
+	if data.pot.recipeId then
+		return if os.time() >= (data.pot.readyAt or 0) then "Pour the batter into an oven first" else "The pot is still stirring"
+	end
+	return nil
+end
+
+-- Gives back anything in the pot that `keep` doesn't need.
+local function returnExtras(data: Data, keep: Recipes.Recipe?)
+	local added: { [string]: number } = data.pot.added or {}
+	for ingredientId, amount in added do
+		local wanted = if keep then keep.ingredients[ingredientId] or 0 else 0
+		if amount > wanted then
+			add(data.ingredients, ingredientId, amount - wanted)
+			added[ingredientId] = if wanted > 0 then wanted else nil
+		end
+	end
+	data.pot.added = if next(added) then added else nil
+end
+
+function actions.ChoosePotRecipe(_player, data, recipeId)
+	local recipe = if type(recipeId) == "string" then Recipes.ById[recipeId] else nil
+	if not recipe or not data.recipes[recipe.id] then
+		return false, "You haven't learned that recipe yet"
+	end
+	local busy = potBusy(data)
+	if busy then
+		return false, busy
+	end
+	data.pot.choice = recipe.id
+	returnExtras(data, recipe) -- anything the new recipe doesn't use goes back on the shelf
+	return true, nil
+end
+
+function actions.DropIngredient(player, data, ingredientId)
+	local busy = potBusy(data)
+	if busy then
+		return false, busy
+	end
+	local recipe = if data.pot.choice then Recipes.ById[data.pot.choice] else nil
+	if not recipe then
+		return false, "Pick a recipe at the pot first"
+	end
+	local ingredient = if type(ingredientId) == "string" then Ingredients.ById[ingredientId] else nil
+	local needed = if ingredient then recipe.ingredients[ingredient.id] else nil
+	if not ingredient or not needed then
+		return false, ("%s doesn't need that"):format(recipe.name)
+	end
+	local added: { [string]: number } = data.pot.added or {}
+	if (added[ingredient.id] or 0) >= needed then
+		return false, ("That's all the %s it needs"):format(ingredient.name)
+	end
+	if count(data.ingredients, ingredient.id) < 1 then
+		return false, ("You're out of %s %s. The peddler's cart has more!"):format(ingredient.icon, ingredient.name)
+	end
+	add(data.ingredients, ingredient.id, -1)
+	added[ingredient.id] = (added[ingredient.id] or 0) + 1
+	data.pot.added = added
+	if not quiet then
+		Gestures.drop(player, ingredient.id)
+	end
+	return true, nil
+end
+
+function actions.TakeFromPot(_player, data, ingredientId)
+	local added = data.pot.added
+	if potBusy(data) or not added or type(ingredientId) ~= "string" or (added[ingredientId] or 0) <= 0 then
+		return false, "That isn't in the pot"
+	end
+	added[ingredientId] -= 1
+	if added[ingredientId] <= 0 then
+		added[ingredientId] = nil
+	end
+	add(data.ingredients, ingredientId, 1)
+	data.pot.added = if next(added :: { [string]: number }) then added else nil
+	return true, nil
+end
+
+-- Mix what's been dropped in. A Bigger Mixing Pot mixes extra batches straight from
+-- the pantry (up to `wanted`), once the first one is in the pot by hand.
+function actions.MixPot(player, data, wanted)
+	local busy = potBusy(data)
+	if busy then
+		return false, busy
+	end
+	local recipe = if data.pot.choice then Recipes.ById[data.pot.choice] else nil
+	if not recipe then
+		return false, "Pick a recipe at the pot first"
+	end
+	local added: { [string]: number } = data.pot.added or {}
+	for ingredientId, needed in recipe.ingredients do
+		if (added[ingredientId] or 0) < needed then
+			local ingredient = Ingredients.ById[ingredientId]
+			return false, ("Still needs %d %s %s"):format(needed - (added[ingredientId] or 0), ingredient.icon, ingredient.name)
+		end
+	end
+	local extra = Upgrades.potBatches(data.upgrades) - 1
+	if type(wanted) == "number" then
+		extra = math.min(extra, math.max(0, math.floor(wanted) - 1))
+	end
+	for ingredientId, needed in recipe.ingredients do
+		extra = math.min(extra, count(data.ingredients, ingredientId) // needed)
+	end
+	for ingredientId, needed in recipe.ingredients do
+		add(data.ingredients, ingredientId, -needed * extra)
+	end
+	local batches = 1 + extra
+	data.pot = { recipeId = recipe.id, readyAt = os.time() + Constants.MixSeconds, last = recipe.id, batches = batches, choice = recipe.id }
+	if not quiet then
+		Gestures.play(player, "Stir")
+	end
+	if batches > 1 then
+		return true, ("The spoon starts stirring %d batches of %s batter..."):format(batches, recipe.name)
+	end
+	return true, nil
+end
+
 -- Step 2 at a clay oven: the finished batter from the pot goes in to bake.
 -- Slot is optional; without it the first free oven is used.
 function actions.StartBake(_player, data, slot)
@@ -720,7 +840,7 @@ function Bakery.needsChoice(player: Player, stationId: string): string?
 		return nil
 	end
 	if stationId == "Pot" then
-		return if data.pot.recipeId then nil else "PickRecipe"
+		return if data.pot.recipeId then nil else "Pot"
 	elseif stationId == "Oven" then
 		if data.pot.recipeId then
 			return nil -- pour it, or say it's still mixing
@@ -730,7 +850,7 @@ function Bakery.needsChoice(player: Player, stationId: string): string?
 				return nil -- something is baking or ready to collect
 			end
 		end
-		return "PickRecipe"
+		return "Pot"
 	elseif stationId == "Garden" then
 		for bed = 1, Upgrades.gardenBedCount(data.upgrades) do
 			local growing = data.garden[tostring(bed)]
@@ -760,7 +880,7 @@ function Bakery.handle(player: Player, action: any, a: any, b: any): (boolean, s
 		return false, "Your cottage is still loading"
 	end
 	local handler = if type(action) == "string" then actions[action] else nil
-	if not handler then
+	if not handler or action == "StartMix" then -- players mix by hand (MixPot)
 		return false, "Unknown action"
 	end
 	local ok, message = handler(player, data, a, b)

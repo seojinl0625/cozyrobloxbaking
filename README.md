@@ -7,13 +7,17 @@ folk who live in the wood. See [docs/CONCEPT.md](docs/CONCEPT.md) for the full c
 
 ## Core loop
 
-1. **Peddler's Cart**: buy everyday basics (flour, butter, eggs...) with ✨ glimmer.
+1. **Peddler's Cart**: a wooden market cart in the cottage with every basic ingredient on it
+   as a real object (a flour sack, rice flour, butter on a board, a basket of eggs, milk
+   bottles, a jar of sugar cubes, a honey pot). Walk up to one and press **E** to buy one or
+   **F** to buy five.
 2. **Enchanted Garden**: plant seeds for strawberries, red beans, cocoa, pistachios and matcha.
    They keep growing while you're away, and you can watch them grow: each crop is its own
    plant (a strawberry clump, a bean vine up a cane, a cocoa tree, a pistachio tree, a tea
    bush) that goes from seeded soil to sprout, young plant, flowers and finally fruit. A tag
    over each bed shows the time left. Press **E** at a ripe bed to pick it.
-3. **Enchanted Mixing Pot**: mix ingredients into batter (the spoon stirs itself).
+3. **Enchanted Mixing Pot**: choose a recipe with the recipe toggle, drop each ingredient into
+   the pot one at a time (they tumble in with a splash), then stir it into batter.
 4. **Clay Oven**: bake the batter. Sometimes it comes out **Enchanted** 💫 and sells for 3x.
 5. **Wishing Well**: storybook customers leave wish letters. Granting one pays more than
    selling, and counts towards unlocking new recipes.
@@ -97,8 +101,8 @@ rings the village, with rolling hills beyond. Fairy-lit trees, string lights, pa
 lanterns at every gate light the town, and the paths are 3D gravel.
 
 **One key, E:** at the mixing pot and clay oven, **E** does the next step (pour the batter,
-bake, collect). When the pot is empty, E pops up a small recipe picker above the bottom bar so
-you choose what to mix (and how many batches, with a bigger pot). At the garden, E harvests
+bake, collect). When the pot is empty, E opens the pot: choose a recipe, drop the ingredients
+in, then mix (a bigger pot mixes extra batches straight from your pantry). At the garden, E harvests
 whatever is ripe, or opens the seed list if nothing is. Glass showcases still have F to open the
 shop window. Regular visitors wait about two minutes; about one in five is a ⭐ VIP who only waits
 40 seconds but pays 2.5x (VIPs are the only visitors that send a notification; everyone else pays

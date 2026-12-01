@@ -27,6 +27,8 @@ export type Pot = {
 	readyAt: number?, -- os.time() when the batter is mixed
 	last: string?, -- the last recipe mixed, so E at the pot can mix it again
 	batches: number?, -- batches of batter in the pot (a Bigger Mixing Pot holds more)
+	choice: string?, -- the recipe picked at the pot, before mixing
+	added: { [string]: number }?, -- ingredients dropped into the pot so far
 }
 
 export type ShowcaseItem = {

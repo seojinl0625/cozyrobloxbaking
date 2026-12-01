@@ -28,6 +28,7 @@ local TreatModels = require(script.Parent:WaitForChild("TreatModels"))
 local Village = require(script.Parent:WaitForChild("Village"))
 local Rooms = require(script.Parent:WaitForChild("Rooms"))
 local Showcase = require(script.Parent:WaitForChild("Showcase"))
+local PeddlerCart = require(script.Parent:WaitForChild("PeddlerCart"))
 
 local part, ball, cylinder, light = Build.part, Build.ball, Build.cylinder, Build.light
 local sparkleEmitter, station, ghost = Build.sparkleEmitter, Build.station, Build.ghost
@@ -736,20 +737,9 @@ function BuildBakery.buildCottage(): Model
 	cylinder(bakery, "WelcomeRugBorder", 0.08, 10, Vector3.new(0, 0.1, 15), Palette.Sage, Enum.Material.Fabric).CanCollide = false
 	part(bakery, "Rug", Vector3.new(16, 0.1, 6), CFrame.new(0, 0.12, -10), Palette.Rose, Enum.Material.Fabric).CanCollide = false
 
-	-- Peddler's pantry (back-left): sage cabinets, open shelves of jars, linen sacks.
-	local pantry = part(bakery, "Pantry", Vector3.new(12, 3.6, 3), CFrame.new(-19, 1.8, -halfD + 2.6), Palette.Sage, Enum.Material.Wood)
-	part(bakery, "PantryTop", Vector3.new(12.4, 0.4, 3.4), CFrame.new(-19, 3.8, -halfD + 2.6), Palette.Oak, Enum.Material.Wood)
-	for row = 0, 1 do
-		part(bakery, "PantryShelf", Vector3.new(11, 0.3, 1.4), CFrame.new(-19, 7 + row * 2.6, -halfD + 1.9), Palette.Oak, Enum.Material.Wood)
-		for i, color in { Palette.Parchment, Palette.Butter, Palette.Rose, Palette.Sage, Palette.Parchment } do
-			local jar = part(bakery, "Jar", Vector3.new(1.1, 1.5, 1.1), CFrame.new(-24.5 + i * 1.9, 7.9 + row * 2.6, -halfD + 1.9), color, Enum.Material.Glass)
-			jar.Transparency = 0.5
-		end
-	end
-	for i = 1, 3 do
-		part(bakery, "Sack", Vector3.new(1.8, 2.2, 1.8), CFrame.new(-26 + i * 2.2, 1.1, -halfD + 5.6), Palette.Parchment, Enum.Material.Fabric)
-	end
-	station(pantry, "Pantry", "Buy basics")
+	-- The Peddler's Cart (back-left): a wooden market cart with every basic ingredient
+	-- on it as a real object. Press E at an item to buy one, F to buy five.
+	PeddlerCart.build(bakery, CFrame.new(-19, 0, -halfD + 5))
 
 	-- Recipe spellbook on a lectern (back-right), glowing pages.
 	local lectern = part(bakery, "Lectern", Vector3.new(2, 4, 2), CFrame.new(13, 2, -halfD + 6), Palette.Walnut, Enum.Material.Wood)

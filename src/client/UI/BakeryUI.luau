@@ -33,7 +33,6 @@ local TreatBar = require(script.Parent.Parent:WaitForChild("TreatBar"))
 type Request = (action: string, a: any?, b: any?) -> ()
 
 local PANELS = {
-	{ id = "Pantry", title = "Peddler's Cart", icon = "🧺", short = "Cart" },
 	{ id = "Garden", title = "Enchanted Garden", icon = "🌱", short = "Garden" },
 	{ id = "Pot", title = "Mixing Pot", icon = "🥣", short = "Mix" },
 	{ id = "Oven", title = "Clay Ovens", icon = "🔥", short = "Bake" },
@@ -85,15 +84,6 @@ local function ingredientList(needs: { [string]: number }): string
 		end
 	end
 	return table.concat(parts, "  ")
-end
-
-local function canBake(recipe: Recipes.Recipe): boolean
-	for id, amount in recipe.ingredients do
-		if (state.data.ingredients[id] or 0) < amount then
-			return false
-		end
-	end
-	return true
 end
 
 local function clearContent()
@@ -270,39 +260,139 @@ local function firstFreeOven(): number?
 	return nil
 end
 
+-- The mixing pot: 1) choose a recipe, 2) drop each ingredient in, 3) mix.
 function renderers.Pot()
 	local data = state.data
-	local potBusy = data.pot.recipeId ~= nil
+	local pot = data.pot
+	local potBusy = pot.recipeId ~= nil
 	potRow(0, firstFreeOven())
-	heading(1, if potBusy then "Mix the next batch once the pot is free:" else "Pick a recipe to mix:")
-	local size = Upgrades.potBatches(data.upgrades)
-	note(2, if size > 1
-		then ("Your pot mixes up to %d batches at once; each batch fills one oven."):format(size)
-		else "Step 1: mix batter here.  Step 2: bake it in your clay oven.")
+	local order = 1
+	if potBusy then
+		note(order, "Pour this batter into an oven before starting the next one.")
+		order += 1
+	end
 
-	local order = 2
-	for _, recipe in Recipes.List do
+	-- 1. The recipe toggle: one button per learned recipe.
+	heading(order, "1. Choose what to make")
+	order += 1
+	local strip = Instance.new("ScrollingFrame")
+	strip.LayoutOrder = order
+	strip.BackgroundTransparency = 1
+	strip.BorderSizePixel = 0
+	strip.Size = UDim2.new(1, -16, 0, 76)
+	strip.ScrollingDirection = Enum.ScrollingDirection.X
+	strip.AutomaticCanvasSize = Enum.AutomaticSize.X
+	strip.CanvasSize = UDim2.new()
+	strip.ScrollBarThickness = 4
+	strip.Parent = content
+	local stripLayout = Instance.new("UIListLayout")
+	stripLayout.FillDirection = Enum.FillDirection.Horizontal
+	stripLayout.Padding = UDim.new(0, 6)
+	stripLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	stripLayout.Parent = strip
+	order += 1
+	for i, recipe in Recipes.List do
 		if data.recipes[recipe.id] then
-			order += 1
-			Widgets.row(
-				content,
-				order,
-				recipe.icon,
-				recipe.name,
-				("%s  ·  bakes in %s"):format(ingredientList(recipe.ingredients), formatTime(Upgrades.bakeSeconds(recipe.bakeSeconds, data.upgrades))),
-				"Mix",
-				not potBusy and canBake(recipe),
-				function()
-					request("StartMix", recipe.id)
-				end,
-				recipe.glow
-			)
+			local chosen = pot.choice == recipe.id
+			local b = Instance.new("TextButton")
+			b.LayoutOrder = i
+			b.AutoButtonColor = not potBusy
+			b.Text = ""
+			b.Size = UDim2.fromOffset(88, 68)
+			b.BackgroundColor3 = if chosen then Palette.Butter else Palette.Cream
+			Widgets.corner(b, 12)
+			Widgets.stroke(b, if chosen then recipe.glow else Palette.Parchment, if chosen then 3 else 1.5)
+			b.Parent = strip
+			Widgets.label(b, recipe.icon, 24, {
+				Font = Enum.Font.SourceSans,
+				TextXAlignment = Enum.TextXAlignment.Center,
+				Size = UDim2.new(1, 0, 0, 34),
+			})
+			Widgets.label(b, recipe.name, 11, {
+				Font = Widgets.HeadingFont,
+				TextXAlignment = Enum.TextXAlignment.Center,
+				TextWrapped = true,
+				Position = UDim2.fromOffset(3, 32),
+				Size = UDim2.new(1, -6, 0, 32),
+			})
+			if not potBusy and not chosen then
+				b.Activated:Connect(function()
+					request("ChoosePotRecipe", recipe.id)
+				end)
+			end
 		end
 	end
+
+	local recipe = if pot.choice then Recipes.ById[pot.choice] else nil
+	if not recipe then
+		note(order, "Tap a recipe above to see what goes in it.")
+		order += 1
+	else
+		-- 2. Drop each ingredient into the pot.
+		heading(order, ("2. Drop the %s ingredients into the pot"):format(recipe.name))
+		order += 1
+		local added = (not potBusy and pot.added) or {}
+		local complete = true
+		for _, ingredient in Ingredients.List do
+			local needed = recipe.ingredients[ingredient.id]
+			if needed then
+				local inPot = added[ingredient.id] or 0
+				local have = data.ingredients[ingredient.id] or 0
+				if inPot < needed then
+					complete = false
+				end
+				local done = inPot >= needed
+				local row = Widgets.row(
+					content,
+					order,
+					ingredient.icon,
+					("%s  %d/%d"):format(ingredient.name, inPot, needed),
+					if done then "In the pot ✓" else ("You have %d%s"):format(have, if have == 0 then (if ingredient.source == "Garden" then "  ·  grow it in the garden" else "  ·  buy it at the peddler's cart") else ""),
+					if done then "Added" else "Drop in",
+					not potBusy and not done and have > 0,
+					function()
+						request("DropIngredient", ingredient.id)
+					end,
+					if done then Palette.Sage else nil
+				)
+				if inPot > 0 and not potBusy then
+					smallButton(row, "↩", true, 112, function()
+						request("TakeFromPot", ingredient.id)
+					end)
+				end
+				order += 1
+			end
+		end
+
+		-- 3. Mix.
+		heading(order, "3. Stir it all together")
+		order += 1
+		local size = Upgrades.potBatches(data.upgrades)
+		local extra = size - 1
+		for id, needed in recipe.ingredients do
+			extra = math.min(extra, (data.ingredients[id] or 0) // needed)
+		end
+		local batches = 1 + math.max(0, extra)
+		Widgets.row(
+			content,
+			order,
+			"🥄",
+			if complete then "Everything's in!" else "Not everything is in yet",
+			if size > 1
+				then ("Mixes %d batch%s (extra batches come from your pantry). Bakes in %s."):format(batches, if batches == 1 then "" else "es", formatTime(Upgrades.bakeSeconds(recipe.bakeSeconds, data.upgrades)))
+				else ("Bakes in %s."):format(formatTime(Upgrades.bakeSeconds(recipe.bakeSeconds, data.upgrades))),
+			if batches > 1 then ("Mix ×%d"):format(batches) else "Mix",
+			complete and not potBusy,
+			function()
+				request("MixPot", batches)
+			end,
+			if complete then recipe.glow else nil
+		)
+		order += 1
+	end
+	note(order, "Basics come from the peddler's cart; the magic grows in the garden.")
 	order += 1
-	note(order, "Missing something? The peddler sells basics and the garden grows the magic.")
-	order += 1
-	expandRow(order, "PotSize", ("More mixing space: your pot holds %d batch%s"):format(size, if size == 1 then "" else "es"))
+	expandRow(order, "PotSize", ("More mixing space: your pot holds %d batch%s"):format(Upgrades.potBatches(data.upgrades), if Upgrades.potBatches(data.upgrades) == 1 then "" else "es"))
 end
 
 function renderers.Oven()
@@ -1382,134 +1472,6 @@ function BakeryUI.close()
 	panel.Visible = false
 end
 
--- The recipe picker: pressing E at an empty mixing pot (or an idle oven) pops up a
--- small strip of your recipes just above the bottom bar. Tap one to mix it.
-local picker: Frame? = nil
-local pickerBatches = 1
-
-local function closePicker()
-	if picker then
-		picker:Destroy()
-		picker = nil
-	end
-end
-
-local function drawPicker()
-	closePicker()
-	if not state then
-		return
-	end
-	local data = state.data
-	local frame = Instance.new("Frame")
-	frame.Name = "RecipePicker"
-	frame.AnchorPoint = Vector2.new(0.5, 1)
-	frame.Position = UDim2.new(0.5, 0, 1, -112) -- above the treat row and the bottom bar
-	frame.Size = UDim2.fromOffset(math.min(560, gui.AbsoluteSize.X - 24), 158)
-	frame.BackgroundColor3 = Palette.Parchment
-	frame.BackgroundTransparency = 0.04
-	Widgets.corner(frame, 14)
-	Widgets.stroke(frame, Palette.Gilt, 2)
-	frame.Parent = gui
-	picker = frame
-
-	Widgets.label(frame, "🥣 What shall we mix?", 16, {
-		Font = Widgets.HeadingFont,
-		Position = UDim2.fromOffset(14, 6),
-		Size = UDim2.new(1, -60, 0, 24),
-	})
-	local close = Widgets.button(frame, "✕", true, closePicker)
-	close.Size = UDim2.fromOffset(28, 24)
-	close.AnchorPoint = Vector2.new(1, 0)
-	close.Position = UDim2.new(1, -8, 0, 6)
-
-	-- A bigger pot can mix several batches at once (each fills one oven).
-	local size = Upgrades.potBatches(data.upgrades)
-	pickerBatches = math.clamp(pickerBatches, 1, size)
-	if size > 1 then
-		for n = size, 1, -1 do
-			local b = Widgets.button(frame, ("×%d"):format(n), n ~= pickerBatches, function()
-				pickerBatches = n
-				drawPicker()
-			end)
-			b.Size = UDim2.fromOffset(34, 24)
-			b.AnchorPoint = Vector2.new(1, 0)
-			b.Position = UDim2.new(1, -44 - (size - n) * 38, 0, 6)
-		end
-	end
-
-	local strip = Instance.new("ScrollingFrame")
-	strip.BackgroundTransparency = 1
-	strip.BorderSizePixel = 0
-	strip.Position = UDim2.fromOffset(8, 36)
-	strip.Size = UDim2.new(1, -16, 1, -42)
-	strip.ScrollingDirection = Enum.ScrollingDirection.X
-	strip.AutomaticCanvasSize = Enum.AutomaticSize.X
-	strip.CanvasSize = UDim2.new()
-	strip.ScrollBarThickness = 4
-	strip.Parent = frame
-	local layout = Instance.new("UIListLayout")
-	layout.FillDirection = Enum.FillDirection.Horizontal
-	layout.Padding = UDim.new(0, 8)
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Parent = strip
-
-	local any = false
-	for i, recipe in Recipes.List do
-		if data.recipes[recipe.id] then
-			any = true
-			local ok = canBake(recipe)
-			local card = Instance.new("TextButton")
-			card.LayoutOrder = if ok then i else 100 + i -- the ones you can make first
-			card.AutoButtonColor = ok
-			card.Text = ""
-			card.Size = UDim2.fromOffset(100, 108)
-			card.BackgroundColor3 = if ok then Palette.Butter else Palette.Cream
-			Widgets.corner(card, 12)
-			Widgets.stroke(card, if ok then recipe.glow else Palette.Oak, if ok then 2 else 1)
-			card.Parent = strip
-			Widgets.label(card, recipe.icon, 30, {
-				Font = Enum.Font.SourceSans,
-				TextXAlignment = Enum.TextXAlignment.Center,
-				Position = UDim2.fromOffset(0, 4),
-				Size = UDim2.new(1, 0, 0, 38),
-			})
-			Widgets.label(card, recipe.name, 13, {
-				Font = Widgets.HeadingFont,
-				TextXAlignment = Enum.TextXAlignment.Center,
-				TextWrapped = true,
-				Position = UDim2.fromOffset(4, 42),
-				Size = UDim2.new(1, -8, 0, 32),
-			})
-			Widgets.label(card, if ok then "Tap to mix" else "Need: " .. ingredientList(recipe.ingredients), 11, {
-				TextXAlignment = Enum.TextXAlignment.Center,
-				TextWrapped = true,
-				TextColor3 = if ok then Palette.SageDark else Palette.RoseDeep,
-				Position = UDim2.fromOffset(4, 74),
-				Size = UDim2.new(1, -8, 0, 30),
-			})
-			if ok then
-				card.Activated:Connect(function()
-					request("StartMix", recipe.id, pickerBatches)
-					closePicker()
-				end)
-			end
-		end
-	end
-	if not any then
-		Widgets.label(strip, "Learn a recipe in the Recipe Spellbook first.", 14, { Size = UDim2.fromOffset(400, 60) })
-	end
-	-- Tidy itself away if left alone.
-	task.delay(20, function()
-		if picker == frame then
-			closePicker()
-		end
-	end)
-end
-
-function BakeryUI.pickRecipe()
-	BakeryUI.close()
-	drawPicker()
-end
 
 function BakeryUI.notify(title: string, message: string, icon: string?, duration: number?)
 	pushNotification(title, message, icon or Constants.CurrencyIcon, duration or 2.8)
