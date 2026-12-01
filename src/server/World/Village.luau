@@ -176,7 +176,11 @@ local STALLS = {
 
 local function stall(parent: Instance, cframe: CFrame, info: { name: string, stripe: Color3, goods: string })
 	-- cframe faces the shopper (LookVector points out of the stall).
-	part(parent, "StallCounter", Vector3.new(9, 3.2, 3), cframe * CFrame.new(0, 1.6, 0), Palette.Oak, Enum.Material.WoodPlanks)
+	local counter = part(parent, "StallCounter", Vector3.new(9, 3.2, 3), cframe * CFrame.new(0, 1.6, 0), Palette.Oak, Enum.Material.WoodPlanks)
+	-- Shoppable: E opens the market tab (Config/Market has what each stall stocks).
+	counter:SetAttribute("StallId", info.name)
+	local prompt = Build.station(counter, "Stall", "Browse the stall", info.stripe, ("%s Stall"):format(info.name))
+	prompt.MaxActivationDistance = 12
 	part(parent, "StallSkirt", Vector3.new(9.2, 2.4, 0.15), cframe * CFrame.new(0, 1.3, -1.55), info.stripe, Enum.Material.Fabric)
 	for _, x in { -4.3, 4.3 } do
 		for _, z in { -1.3, 3.5 } do
@@ -348,7 +352,7 @@ function Village.frontYard(parent: Instance, halfW: number, halfD: number, laneZ
 	part(parent, "MailboxPost", Vector3.new(0.4, 3.4, 0.4), CFrame.new(6, 1.7, fenceZ + 1), Palette.Walnut, Enum.Material.Wood)
 	part(parent, "Mailbox", Vector3.new(1.2, 1, 1.8), CFrame.new(6, 3.8, fenceZ + 1), Palette.RoseDeep, Enum.Material.Wood)
 	part(parent, "MailFlag", Vector3.new(0.1, 0.8, 0.3), CFrame.new(6.65, 4.2, fenceZ + 1.3), Palette.Starlight)
-	Village.bench(parent, CFrame.new(-14, 0, halfD + 16) * CFrame.Angles(0, math.rad(-90), 0))
+	Village.bench(parent, CFrame.new(-14, 0, halfD + 9) * CFrame.Angles(0, math.rad(-90), 0))
 	-- Trees around the house.
 	Village.tree(parent, Vector3.new(-halfW - 20, 0, -halfD + 4), 1.2)
 	Village.tree(parent, Vector3.new(halfW + 22, 0, -halfD + 2), 1.1, true)

@@ -4,6 +4,8 @@
 -- customers more often and makes them tip more. Rooms with tables add seats, so more
 -- customers can wait at once.
 
+local Decor = require(script.Parent:WaitForChild("Decor"))
+
 export type Item = {
 	id: string,
 	kind: "Furniture" | "Room",
@@ -42,12 +44,21 @@ local Shop = {
 	BaseSeats = 2, -- customers that can wait at once with no extra seating
 }
 
-function Shop.comfort(owned: { [string]: boolean }): number
+-- Comfort from furniture and rooms you own, plus decorations you have set out.
+function Shop.comfort(owned: { [string]: boolean }, shownDecor: { string }?): number
 	local total = 0
 	for id in owned do
 		local item = byId[id]
 		if item then
 			total += item.comfort
+		end
+	end
+	if shownDecor then
+		for _, id in shownDecor do
+			local decoration = Decor.ById[id]
+			if decoration then
+				total += decoration.comfort
+			end
 		end
 	end
 	return total

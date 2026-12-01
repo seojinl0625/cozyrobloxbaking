@@ -28,7 +28,7 @@ Garden + peddler → Enchanted mixing pot → Clay oven → (sometimes Enchanted
 or Shop window → Spellbook and Cottage plans.
 
 The world is a neighborhood of identical cottages, one per player (6, matching Max Players),
-in two rows facing each other across a village green. Each player spawns on the welcome rug
+in a ring around the town market, so the market is a short walk from every front gate. Each player spawns on the welcome rug
 inside their own cottage, which is a warm log cabin with fairy lights dangling from the
 rafters, and starts with exactly the same things as everyone else: the same glimmer and
 ingredients, **one enchanted mixing pot and one clay oven**. Their name hangs over the door

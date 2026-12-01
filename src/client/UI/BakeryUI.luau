@@ -22,6 +22,8 @@ local Recipes = require(Config:WaitForChild("Recipes"))
 local Upgrades = require(Config:WaitForChild("Upgrades"))
 local Customers = require(Config:WaitForChild("Customers"))
 local Shop = require(Config:WaitForChild("Shop"))
+local Decor = require(Config:WaitForChild("Decor"))
+local Market = require(Config:WaitForChild("Market"))
 local Constants = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Constants"))
 
 local Widgets = require(script.Parent:WaitForChild("Widgets"))
@@ -38,6 +40,7 @@ local PANELS = {
 	{ id = "Recipes", title = "Recipe Spellbook", icon = "📖", short = "Recipes" },
 	{ id = "Upgrades", title = "Cottage Plans", icon = "🏡", short = "Upgrades" },
 	{ id = "Shop", title = "Furniture & Rooms", icon = "🛋️", short = "Furnish" },
+	{ id = "Market", title = "Town Market", icon = "🎪", short = "Market" },
 }
 
 local CURRENCY = Constants.CurrencyIcon
@@ -53,6 +56,7 @@ local request: Request = function() end
 local gui: ScreenGui
 local coinsLabel: TextLabel
 local wishesLabel: TextLabel
+local clockLabel: TextLabel
 local panel: Frame
 local panelTitle: TextLabel
 local content: ScrollingFrame
@@ -149,6 +153,27 @@ function renderers.Pantry()
 	end
 end
 
+-- A "buy more room" row for an expansion upgrade (garden beds, ovens, pot size).
+local function expandRow(order: number, upgradeId: string, subtitle: string)
+	local upgrade = Upgrades.ById[upgradeId]
+	local data = state.data
+	local level = data.upgrades[upgradeId] or 0
+	local cost = Upgrades.costFor(upgradeId, level)
+	Widgets.row(
+		content,
+		order,
+		upgrade.icon,
+		upgrade.name,
+		if cost then subtitle else "As big as it gets!",
+		if cost then ("%d %s"):format(cost, CURRENCY) else "Maxed",
+		cost ~= nil and data.coins >= cost,
+		function()
+			request("BuyUpgrade", upgradeId)
+		end,
+		Palette.Gilt
+	)
+end
+
 function renderers.Garden()
 	local data = state.data
 	local beds = Upgrades.gardenBedCount(data.upgrades)
@@ -178,6 +203,8 @@ function renderers.Garden()
 	Widgets.row(content, order, "🧺", "Harvest", "Gather everything that's ripe", "Harvest", anyRipe, function()
 		request("HarvestAll")
 	end)
+	order += 1
+	expandRow(order, "GardenBeds", ("Expand the garden: you have %d beds"):format(beds))
 
 	order += 1
 	heading(order, if firstFree then "Plant a seed:" else "Every bed is busy growing.")
@@ -210,14 +237,16 @@ local function potRow(order: number, freeOven: number?)
 		return
 	end
 	local remaining = (pot.readyAt or 0) - serverNow()
+	local batches = pot.batches or 1
+	local batchText = if batches > 1 then ("%d batches of "):format(batches) else ""
 	if remaining > 0 then
-		Widgets.row(content, order, "🥣", ("Stirring %s batter"):format(recipe.name), ("The spoon is stirring by itself  ·  %s left"):format(formatTime(remaining)), nil, false, nil, recipe.glow)
+		Widgets.row(content, order, "🥣", ("Stirring %s%s batter"):format(batchText, recipe.name), ("The spoon is stirring by itself  ·  %s left"):format(formatTime(remaining)), nil, false, nil, recipe.glow)
 	else
 		Widgets.row(
 			content,
 			order,
 			recipe.icon,
-			("%s batter is ready!"):format(recipe.name),
+			("%s%s batter is ready!"):format(batchText, recipe.name),
 			if freeOven then "Pour it into a clay oven to bake" else "Every oven is busy, collect one first",
 			"Bake",
 			freeOven ~= nil,
@@ -243,7 +272,10 @@ function renderers.Pot()
 	local potBusy = data.pot.recipeId ~= nil
 	potRow(0, firstFreeOven())
 	heading(1, if potBusy then "Mix the next batch once the pot is free:" else "Pick a recipe to mix:")
-	note(2, "Step 1: mix batter here.  Step 2: bake it in your clay oven.")
+	local size = Upgrades.potBatches(data.upgrades)
+	note(2, if size > 1
+		then ("Your pot mixes up to %d batches at once; each batch fills one oven."):format(size)
+		else "Step 1: mix batter here.  Step 2: bake it in your clay oven.")
 
 	local order = 2
 	for _, recipe in Recipes.List do
@@ -266,6 +298,8 @@ function renderers.Pot()
 	end
 	order += 1
 	note(order, "Missing something? The peddler sells basics and the garden grows the magic.")
+	order += 1
+	expandRow(order, "PotSize", ("More mixing space: your pot holds %d batch%s"):format(size, if size == 1 then "" else "es"))
 end
 
 function renderers.Oven()
@@ -300,6 +334,9 @@ function renderers.Oven()
 			request("CollectAll")
 		end)
 	end
+
+	order += 1
+	expandRow(order, "Ovens", ("More oven space: you have %d clay oven%s"):format(ovenCount, if ovenCount == 1 then "" else "s"))
 
 	order += 1
 	heading(order, "From the enchanted mixing pot:")
@@ -424,7 +461,7 @@ end
 function renderers.Shop()
 	local data = state.data
 	local owned = data.owned or {}
-	heading(0, ("Comfort %d  ·  %d seats for visitors"):format(Shop.comfort(owned), Shop.seats(owned)))
+	heading(0, ("Comfort %d  ·  %d seats for visitors"):format(Shop.comfort(owned, data.decor), Shop.seats(owned)))
 	note(1, "Comfort brings fairy-tale visitors more often and makes them tip more. Seats let more of them wait at once.")
 	local order = 2
 	for _, kind in { "Room", "Furniture" } do
@@ -454,6 +491,109 @@ function renderers.Shop()
 			end
 		end
 	end
+
+	-- Decorations from the market: set out up to Decor.Spots at once.
+	local shown = data.decor or {}
+	heading(order, ("Decorations  ·  %d/%d set out"):format(#shown, Decor.Spots))
+	order += 1
+	local any = false
+	for _, item in Decor.List do
+		if owned[item.id] then
+			any = true
+			local isShown = table.find(shown, item.id) ~= nil
+			Widgets.row(
+				content,
+				order,
+				item.icon,
+				item.name .. (if item.limited then "  ⭐" else ""),
+				("%s  ·  +%d comfort while set out"):format(item.description, item.comfort),
+				if isShown then "Put away" else "Set out",
+				isShown or #shown < Decor.Spots,
+				function()
+					request("ToggleDecor", item.id)
+				end,
+				if isShown then Palette.Lavender else nil
+			)
+			order += 1
+		end
+	end
+	if not any then
+		note(order, "Decorations are sold at the town market. Limited editions (⭐) only turn up now and then!")
+	end
+end
+
+-- The market tab. Opened from a stall it starts with that stall; you can only buy
+-- while standing at the stall (the server checks too).
+local marketStall: string? = nil
+local MARKET_REACH = 28
+
+local function nearStall(stallId: string): boolean
+	local character = Players.LocalPlayer.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not root or not root:IsA("BasePart") then
+		return false
+	end
+	for _, d in Workspace:GetDescendants() do
+		if d:IsA("BasePart") and d:GetAttribute("StallId") == stallId then
+			return (d.Position - root.Position).Magnitude <= MARKET_REACH
+		end
+	end
+	return false
+end
+
+function renderers.Market()
+	local data = state.data
+	local now = Workspace:GetServerTimeNow()
+	local cycle = Market.cycle(now)
+	local stock = Market.stock(cycle)
+	local bought = if data.market and data.market.cycle == cycle then data.market.bought else {}
+	local left = math.floor(Market.restockIn(now))
+	heading(0, ("Restocks in %d:%02d"):format(left // 60, left % 60))
+	note(1, "Walk up to a stall and press E to buy from it. ⭐ marks a limited edition.")
+	local order = 2
+	local stalls = table.clone(Market.Stalls)
+	if marketStall then
+		table.sort(stalls, function(a, b)
+			return a.id == marketStall and b.id ~= marketStall
+		end)
+	end
+	for _, stall in stalls do
+		local here = nearStall(stall.id)
+		heading(order, ("%s %s%s"):format(stall.icon, stall.name, if here then "  ·  you're here" else ""))
+		order += 1
+		local offers: { Market.Offer } = stock[stall.id] or {}
+		for _, offer in offers do
+			local count = bought[offer.key] or 0
+			local soldOut = count >= offer.limit
+			local icon, name, subtitle
+			if offer.kind == "Decor" then
+				local item = Decor.ById[offer.id]
+				icon = item.icon
+				name = (if offer.limited then "⭐ " else "") .. item.name
+				subtitle = if data.owned[offer.id] then "You have this one" else item.description
+				soldOut = soldOut or data.owned[offer.id] == true
+			else
+				local ingredient = Ingredients.ById[offer.id]
+				icon = ingredient.icon
+				name = ("%d× %s"):format(offer.amount, ingredient.name)
+				subtitle = ("%d left for you this restock"):format(offer.limit - count)
+			end
+			Widgets.row(
+				content,
+				order,
+				icon,
+				name,
+				subtitle,
+				if soldOut then "Sold out" else ("%d %s"):format(offer.price, CURRENCY),
+				here and not soldOut and data.coins >= offer.price,
+				function()
+					request("BuyMarket", stall.id, offer.key)
+				end,
+				if offer.limited then Palette.Starlight else nil
+			)
+			order += 1
+		end
+	end
 end
 
 local tabButtons: { [string]: TextButton } = {}
@@ -473,6 +613,7 @@ local SUBTITLES = {
 	Recipes = "New treats, unlocked by granting wishes",
 	Upgrades = "Make the cottage cosier and quicker",
 	Shop = "Spend glimmer to furnish and grow your bakery",
+	Market = "Fresh stock every few minutes, and sometimes something rare",
 }
 
 -- Highlight the selected tab and grow its little gilt marker.
@@ -616,11 +757,11 @@ local function buildTravel()
 end
 
 local function buildHud()
-	local function pill(name: string, x: number, width: number): TextLabel
+	local function pill(name: string, x: number, width: number, y: number?): TextLabel
 		local frame = Instance.new("Frame")
 		frame.Name = name
 		frame.Size = UDim2.fromOffset(width, 48)
-		frame.Position = UDim2.fromOffset(x, 16)
+		frame.Position = UDim2.fromOffset(x, y or 16)
 		frame.BackgroundColor3 = Palette.Butter
 		Widgets.corner(frame, 24)
 		Widgets.gradientStroke(frame, Palette.Gilt, Palette.Rose, 2)
@@ -633,6 +774,8 @@ local function buildHud()
 	end
 	coinsLabel = pill("Glimmer", 16, 150)
 	wishesLabel = pill("Wishes", 174, 100)
+	clockLabel = pill("DayClock", 16, 258, 70)
+	clockLabel.TextSize = 18
 
 	local bar = Instance.new("Frame")
 	bar.Name = "Shortcuts"
@@ -1090,11 +1233,19 @@ function BakeryUI.init(sendRequest: Request)
 	buildNotifications()
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 
-	-- Keep timers ticking while a timed tab is open.
+	-- Keep timers ticking while a timed tab is open, and the day clock running.
 	task.spawn(function()
 		while true do
 			task.wait(0.5)
-			if currentPanel == "Oven" or currentPanel == "Garden" or currentPanel == "Pot" then
+			local endsAt = Workspace:GetAttribute("PhaseEndsAt")
+			if type(endsAt) == "number" then
+				local left = math.max(0, math.floor(endsAt - Workspace:GetServerTimeNow()))
+				local clock = ("%d:%02d"):format(left // 60, left % 60)
+				clockLabel.Text = if Workspace:GetAttribute("IsNight") == true
+					then ("🌙 Night · shop opens in %s"):format(clock)
+					else ("☀️ Day · night in %s"):format(clock)
+			end
+			if currentPanel == "Oven" or currentPanel == "Garden" or currentPanel == "Pot" or currentPanel == "Market" then
 				render()
 			end
 		end
@@ -1131,6 +1282,11 @@ function BakeryUI.open(panelId: string)
 	end
 	moveMarker(panelId)
 	render()
+end
+
+function BakeryUI.openMarket(stallId: string?)
+	marketStall = stallId
+	BakeryUI.open("Market")
 end
 
 function BakeryUI.close()

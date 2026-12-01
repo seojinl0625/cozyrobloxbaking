@@ -5,6 +5,7 @@
 -- Every client request lands in Bakery.handle and is validated here.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = Shared:WaitForChild("Config")
@@ -12,6 +13,8 @@ local Ingredients = require(Config:WaitForChild("Ingredients"))
 local Recipes = require(Config:WaitForChild("Recipes"))
 local Upgrades = require(Config:WaitForChild("Upgrades"))
 local Shop = require(Config:WaitForChild("Shop"))
+local Decor = require(Config:WaitForChild("Decor"))
+local Market = require(Config:WaitForChild("Market"))
 local Constants = require(Shared:WaitForChild("Constants"))
 
 local PlayerData = require(script.Parent:WaitForChild("PlayerData"))
@@ -23,6 +26,8 @@ local MAX_BUY_AMOUNT = 99
 local CURRENCY = Constants.CurrencyName:lower()
 
 local rng = Random.new()
+
+local DayNight = require(script.Parent:WaitForChild("DayNight"))
 
 local Bakery = {}
 
@@ -65,7 +70,9 @@ function actions.BuyIngredient(_player, data, ingredientId, amount)
 end
 
 -- Step 1 at the enchanted mixing pot: the ingredients go in and the spoon stirs itself.
-function actions.StartMix(_player, data, recipeId)
+-- A Bigger Mixing Pot mixes several batches at once (as many as the pantry allows,
+-- up to its size, or `wanted` if given); each batch fills one oven.
+function actions.StartMix(_player, data, recipeId, wanted)
 	local recipe = if type(recipeId) == "string" then Recipes.ById[recipeId] else nil
 	if not recipe then
 		return false, "Unknown recipe"
@@ -79,15 +86,24 @@ function actions.StartMix(_player, data, recipeId)
 		end
 		return false, "The pot is still stirring"
 	end
+	local batches = Upgrades.potBatches(data.upgrades)
+	if type(wanted) == "number" and wanted >= 1 then
+		batches = math.min(batches, math.floor(wanted))
+	end
 	for ingredientId, needed in recipe.ingredients do
-		if count(data.ingredients, ingredientId) < needed then
+		local have = count(data.ingredients, ingredientId)
+		if have < needed then
 			return false, "Missing " .. Ingredients.ById[ingredientId].name
 		end
+		batches = math.min(batches, have // needed)
 	end
 	for ingredientId, needed in recipe.ingredients do
-		add(data.ingredients, ingredientId, -needed)
+		add(data.ingredients, ingredientId, -needed * batches)
 	end
-	data.pot = { recipeId = recipe.id, readyAt = os.time() + Constants.MixSeconds, last = recipe.id }
+	data.pot = { recipeId = recipe.id, readyAt = os.time() + Constants.MixSeconds, last = recipe.id, batches = batches }
+	if batches > 1 then
+		return true, ("The spoon starts stirring %d batches of %s batter..."):format(batches, recipe.name)
+	end
 	return true, ("The spoon starts stirring %s batter all by itself..."):format(recipe.name)
 end
 
@@ -121,7 +137,12 @@ function actions.StartBake(_player, data, slot)
 	if data.ovens[key] then
 		return false, "That oven is busy"
 	end
-	data.pot = { last = recipe.id }
+	local left = (data.pot.batches or 1) - 1
+	if left > 0 then
+		data.pot.batches = left -- the rest of the batter waits in the pot
+	else
+		data.pot = { last = recipe.id }
+	end
 	data.ovens[key] = {
 		recipeId = recipe.id,
 		readyAt = os.time() + Upgrades.bakeSeconds(recipe.bakeSeconds, data.upgrades),
@@ -247,6 +268,9 @@ function actions.DeclineWish(_player, data, index)
 end
 
 function actions.SellAll(_player, data)
+	if DayNight.isNight() then
+		return false, "🌙 The shop is closed for the night. Your treats will keep until morning!"
+	end
 	local earned = 0
 	local sold = 0
 	local function sellPile(pile: { [string]: number }, enchanted: boolean)
@@ -303,6 +327,97 @@ function actions.BuyItem(_player, data, itemId)
 	data.coins -= item.price
 	data.owned[item.id] = true
 	return true, ("%s %s is yours!"):format(item.icon, item.name)
+end
+
+-- The town market ------------------------------------------------------------------
+
+local stallParts: { [string]: BasePart }? = nil
+local function stallPart(stallId: string): BasePart?
+	if not stallParts then
+		local found: { [string]: BasePart } = {}
+		for _, d in Workspace:GetDescendants() do
+			local id = d:GetAttribute("StallId")
+			if d:IsA("BasePart") and type(id) == "string" then
+				found[id] = d
+			end
+		end
+		stallParts = found
+	end
+	return (stallParts :: { [string]: BasePart })[stallId]
+end
+
+local MARKET_REACH = 30 -- studs: you have to be at the stall to buy from it
+
+function actions.BuyMarket(player, data, stallId, offerKey)
+	if type(stallId) ~= "string" or type(offerKey) ~= "string" then
+		return false, "Unknown offer"
+	end
+	local counter = stallPart(stallId)
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not counter or not root or not root:IsA("BasePart") or (root.Position - counter.Position).Magnitude > MARKET_REACH then
+		return false, "Walk over to the stall at the town market to buy that"
+	end
+	local now = Workspace:GetServerTimeNow()
+	local cycle = Market.cycle(now)
+	local offer = nil
+	local offers: { Market.Offer } = Market.stock(cycle)[stallId] or {}
+	for _, candidate in offers do
+		if candidate.key == offerKey then
+			offer = candidate
+		end
+	end
+	if not offer then
+		return false, "That's sold out. The market restocks soon!"
+	end
+	if data.market.cycle ~= cycle then
+		data.market = { cycle = cycle, bought = {} }
+	end
+	local bought = data.market.bought[offer.key] or 0
+	if bought >= offer.limit then
+		return false, "You've bought all of those for now. The market restocks soon!"
+	end
+	if offer.kind == "Decor" and data.owned[offer.id] then
+		return false, "You already have that decoration"
+	end
+	if data.coins < offer.price then
+		return false, "Not enough " .. CURRENCY
+	end
+	if offer.kind == "Decor" and not Decor.ById[offer.id] then
+		return false, "Unknown decoration"
+	end
+	data.coins -= offer.price
+	data.market.bought[offer.key] = bought + 1
+	local item = if offer.kind == "Decor" then Decor.ById[offer.id] else nil
+	if item then
+		data.owned[offer.id] = true
+		-- Set it out straight away if there's room.
+		if #data.decor < Decor.Spots then
+			table.insert(data.decor, offer.id)
+		end
+		return true, ("%s %s%s is yours! Set it out from Furniture & Rooms."):format(item.icon, if offer.limited then "Limited edition " else "", item.name)
+	end
+	add(data.ingredients, offer.id, offer.amount)
+	local ingredient = Ingredients.ById[offer.id]
+	return true, ("Bought %d %s %s"):format(offer.amount, ingredient.icon, ingredient.name)
+end
+
+-- Set a decoration out in the cottage, or put it away.
+function actions.ToggleDecor(_player, data, decorId)
+	local item = if type(decorId) == "string" then Decor.ById[decorId] else nil
+	if not item or not data.owned[item.id] then
+		return false, "You don't have that decoration"
+	end
+	local index = table.find(data.decor, item.id)
+	if index then
+		table.remove(data.decor, index)
+		return true, ("Put the %s away"):format(item.name)
+	end
+	if #data.decor >= Decor.Spots then
+		return false, ("Only %d decorations fit at once. Put one away first."):format(Decor.Spots)
+	end
+	table.insert(data.decor, item.id)
+	return true, ("Set out the %s %s"):format(item.icon, item.name)
 end
 
 function actions.LearnRecipe(_player, data, recipeId)
@@ -369,9 +484,15 @@ quick.Pot = function(player: Player, data: Data, _extra: any): (boolean, string?
 		if os.time() < (data.pot.readyAt or 0) then
 			return false, ("The spoon is still stirring %s (%s)"):format(if recipe then recipe.name else "batter", secondsLeft(data.pot.readyAt or 0))
 		end
-		local ok, message = actions.StartBake(player, data, nil)
-		if ok then
-			return true, ("%s batter poured into the clay oven 🔥"):format(if recipe then recipe.name else "The")
+		local poured, ok, message = 0, true, nil
+		while ok and data.pot.recipeId do
+			ok, message = actions.StartBake(player, data, nil)
+			if ok then
+				poured += 1
+			end
+		end
+		if poured > 0 then
+			return true, ("%s batter poured into %d clay oven%s 🔥"):format(if recipe then recipe.name else "The", poured, if poured == 1 then "" else "s")
 		end
 		return false, message
 	end
@@ -392,9 +513,15 @@ quick.Oven = function(player: Player, data: Data, _extra: any): (boolean, string
 	end
 	if data.pot.recipeId and os.time() >= (data.pot.readyAt or 0) then
 		local recipe = Recipes.ById[data.pot.recipeId]
-		local ok, message = actions.StartBake(player, data, nil)
-		if ok then
-			return true, ("%s is baking 🔥"):format(if recipe then recipe.name else "Your batter")
+		local baked, ok, message = 0, true, nil
+		while ok and data.pot.recipeId do
+			ok, message = actions.StartBake(player, data, nil)
+			if ok then
+				baked += 1
+			end
+		end
+		if baked > 0 then
+			return true, ("%s is baking in %d oven%s 🔥"):format(if recipe then recipe.name else "Your batter", baked, if baked == 1 then "" else "s")
 		end
 		return false, message
 	end

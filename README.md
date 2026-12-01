@@ -36,13 +36,30 @@ folk who live in the wood. See [docs/CONCEPT.md](docs/CONCEPT.md) for the full c
 Inside, the cabin isn't a plain box: a bay window seat, a stone inglenook by the fireplace,
 an L-shaped kitchen nook, and side doors that open onto the sunroom and tea room once bought.
 
-The world is a little neighborhood of identical cottages, two rows facing each other across
-a village green with a cobbled lane and lamp posts. Each player gets their own cottage, with
+The world is a little village of identical cottages in a ring around the town market, each
+front gate a short walk down a cobbled path to the stalls and the wishing well (a ring road
+with lamps and bunting joins the gates). Each player gets their own cottage, with
 their name on the sign over the door, and spawns inside it: a log cabin with fairy lights
 dangling from the rafters, their own enchanted mixing pot and clay oven, and every other
 station. Everyone starts with the same glimmer and ingredients. There are 6 cottages
 (`Constants.PlotCount`), so set **Max Players to 6** in Game Settings. You can walk over and
 visit a neighbour, but only the owner can use a cottage's stations.
+
+**Day and night:** an 8 minute day and a 2 minute night (`Constants.DaySeconds`,
+`NightSeconds`), with the sky and light easing between them and a clock on the HUD. At night
+the shop is closed (no visitors, the shop window won't sell, the board by the gate says
+"Closed for the night"), but the garden keeps growing, ovens keep baking, and you can shop
+at the market and set out decorations.
+
+**Town market:** every stall can be shopped at: walk up and press E. Stock changes every
+4 minutes (`Constants.MarketRestockSeconds`) and each offer has a per-player limit per restock.
+Stalls sell ingredient bundles and decorations, and often a ⭐ limited-edition decoration
+(Config/Market, Config/Decor). Decorations stand on six spots in your cottage; set them out or
+put them away from the Furniture & Rooms tab. They add comfort while set out.
+
+**Growing the bakery:** buy more garden beds (also by pressing E at a locked bed), more clay
+ovens, and a Bigger Mixing Pot that mixes several batches at once (each fills one oven), from
+the Garden, Oven and Pot tabs or Cottage Plans.
 
 **Quick keys:** at the mixing pot, clay oven and garden, **E** does the next step right away
 (mix your last recipe, pour the batter into the oven, bake, collect, harvest) and **F** opens
@@ -89,7 +106,8 @@ src/
                      Rooms: bay window, inglenook, shop furniture and rooms
                      Characters: the fairy-tale visitor models
                      Crops: each garden crop's plant at every growth stage
-                     Village: yard, lane props, town market, wishing well
+                     Village: yard, village props, town market stalls, wishing well
+                     Decor: the decoration models
                      TreatModels: the treat models on trays and in cloches
                      Build: shared part helpers
   client/            StarterPlayerScripts.Client

@@ -22,6 +22,15 @@ local list: { Upgrade } = {
 		maxLevel = 5,
 	},
 	{
+		id = "PotSize",
+		name = "Bigger Mixing Pot",
+		icon = "🥣",
+		description = "Room for one more batch of batter at once. Each batch fills one oven.",
+		baseCost = 70,
+		growth = 2.4,
+		maxLevel = 4,
+	},
+	{
 		id = "OvenSpeed",
 		name = "Fire Sprite Helpers",
 		icon = "🧚",
@@ -98,6 +107,11 @@ function Upgrades.costFor(upgradeId: string, currentLevel: number): number?
 		return nil
 	end
 	return math.floor(upgrade.baseCost * upgrade.growth ^ currentLevel)
+end
+
+-- How many batches of batter the mixing pot holds at once.
+function Upgrades.potBatches(levels: { [string]: number }): number
+	return 1 + (levels.PotSize or 0)
 end
 
 function Upgrades.ovenCount(levels: { [string]: number }): number

@@ -37,8 +37,12 @@ stateEvent.OnClientEvent:Connect(function(snapshot)
 	BakeryUI.setState(snapshot)
 end)
 
-openPanel.OnClientEvent:Connect(function(panelId: string)
-	BakeryUI.open(panelId)
+openPanel.OnClientEvent:Connect(function(panelId: string, stallId: string?)
+	if panelId == "Market" then
+		BakeryUI.openMarket(stallId)
+	else
+		BakeryUI.open(panelId)
+	end
 end)
 
 notify.OnClientEvent:Connect(function(message: string)

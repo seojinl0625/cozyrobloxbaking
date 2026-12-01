@@ -55,9 +55,9 @@ local LEFT_OPENINGS: { Opening } = {
 local LOG_DIAMETER = 1.4
 local LOG_STEP = 1.3
 
--- Neighborhood layout: cottages 120 studs apart, rows 75 studs either side of the lane.
-local PLOT_SPACING = 120
-local ROW_OFFSET = 75
+-- Village layout: a ring of cottages facing the town market (see Constants).
+local ROW_OFFSET = Constants.YardDepth -- from a cottage's centre to the ring road
+local VILLAGE_RADIUS = Constants.VillageRadius
 
 local BuildBakery = {}
 
@@ -362,6 +362,32 @@ local function buildGarden(bakery: Model, origin: Vector3)
 	Build.quickKeys(station(post, "Garden", "Harvest ripe crops", Palette.Moonglow), "Plant seeds")
 end
 
+-- A little chalk sandwich board by the front path that says Open! or Closed for the
+-- night (Services/DayNight writes the text). `at` stands it on the ground, facing +Z.
+local function openSign(bakery: Model, at: CFrame)
+	for _, side in { -1, 1 } do
+		local leg = at * CFrame.new(0, 1.7, side * 0.45) * CFrame.Angles(math.rad(side * 12), 0, 0)
+		part(bakery, "BoardLeg", Vector3.new(2.6, 3.6, 0.15), leg, Palette.Walnut, Enum.Material.Wood)
+	end
+	local board = ghost(part(bakery, "OpenBoard", Vector3.new(2.2, 2.6, 0.1), at * CFrame.new(0, 2, 0.84) * CFrame.Angles(math.rad(12), 0, 0), Palette.Chalkboard, Enum.Material.Slate))
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Back
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 50
+	gui.LightInfluence = 0.2
+	gui.Parent = board
+	local label = Instance.new("TextLabel")
+	label.Name = "OpenSignText"
+	label.BackgroundTransparency = 1
+	label.Size = UDim2.fromScale(1, 1)
+	label.Font = Enum.Font.Fondamento
+	label.TextScaled = true
+	label.TextColor3 = Palette.Starlight
+	label.Text = "Open!"
+	label.Parent = gui
+	light(board, Palette.Starlight, 5, 0.4)
+end
+
 local function fireflies(bakery: Model)
 	local area = part(bakery, "Fireflies", Vector3.new(140, 10, 140), CFrame.new(0, 7, 20), Palette.Starlight)
 	area.Transparency = 1
@@ -528,9 +554,16 @@ local function fireplace(bakery: Model, halfD: number)
 		ghost(flame)
 	end
 
-	part(bakery, "BoardFrame", Vector3.new(7.6, 5.2, 0.2), CFrame.new(0, 10, z + 1.4), Palette.Walnut, Enum.Material.Wood)
-	local board = part(bakery, "MenuChalkboard", Vector3.new(7, 4.6, 0.3), CFrame.new(0, 10, z + 1.6), Palette.Chalkboard, Enum.Material.Slate)
-	sign(board, Enum.NormalId.Back, "Today's Bakes", { "strawberry tarts", "country bread" }, Palette.Chalk)
+	-- A wreath of leaves and berries over the mantel (where a chalk menu used to hang).
+	for i = 0, 15 do
+		local a = i / 16 * math.pi * 2
+		local at = Vector3.new(math.cos(a) * 2, 10 + math.sin(a) * 2, z + 1.6)
+		ghost(ball(bakery, "WreathLeaf", Vector3.new(1.1, 1.1, 0.6), at, if i % 2 == 0 then Palette.Leaf else Palette.Moss, Enum.Material.Grass))
+		if i % 3 == 0 then
+			ghost(ball(bakery, "WreathBerry", Vector3.new(0.4, 0.4, 0.4), at + Vector3.new(0, 0, 0.4), Palette.Berry))
+		end
+	end
+	ghost(part(bakery, "WreathBow", Vector3.new(1.4, 0.8, 0.3), CFrame.new(0, 8, z + 2), Palette.Rose, Enum.Material.Fabric))
 end
 
 -- Bundles of dried lavender and roses hung upside down from a rafter.
@@ -752,6 +785,7 @@ function BuildBakery.buildCottage(): Model
 	-- (The wishing well is in the town market now.)
 	buildGarden(bakery, Vector3.new(halfW + 10, 0, halfD - 6))
 	Village.frontYard(bakery, halfW, halfD, ROW_OFFSET)
+	openSign(bakery, CFrame.new(7, 0, halfD + 5))
 	toadstool(bakery, Vector3.new(-42, 0, 36), 1.6, Palette.Toadstool)
 	toadstool(bakery, Vector3.new(-52, 0, -6), 1.1, Palette.RoseDeep)
 	toadstool(bakery, Vector3.new(14, 0, 46), 1.3, Palette.Toadstool)
@@ -786,76 +820,79 @@ end
 -- Plot origins: two rows of cottages facing each other across a village green, front
 -- doors towards the middle. Matches Constants.PlotCount (keep Max Players the same).
 
+-- Cottages stand in a ring around the market, each with its front door (+Z) facing
+-- the middle, so the market is a short walk straight out of every front gate.
 local function plotCFrames(count: number): { CFrame }
-	local perRow = math.ceil(count / 2)
 	local result = {}
 	for i = 1, count do
-		local row = (i - 1) % 2 -- alternate rows so neighbours are across the green
-		local column = (i - 1) // 2
-		local x = (column - (perRow - 1) / 2) * PLOT_SPACING
-		if row == 0 then
-			table.insert(result, CFrame.new(x, 0, -ROW_OFFSET)) -- door faces +Z
-		else
-			table.insert(result, CFrame.new(x, 0, ROW_OFFSET) * CFrame.Angles(0, math.pi, 0))
-		end
+		local angle = (i - 1) / count * math.pi * 2
+		local position = Vector3.new(math.cos(angle), 0, math.sin(angle)) * VILLAGE_RADIUS
+		-- lookAt points -Z at its target, so look away from the market to face +Z in.
+		table.insert(result, CFrame.lookAt(position, position * 2))
 	end
 	return result
 end
 
--- Copies the cottage onto every plot and lays the lawn, the lane down the village
--- green (lamps, bunting, flower beds, trees, benches) and the town market at the east
--- end of the lane, where the wishing well is. Returns the plot models (Plot1, Plot2...).
+-- Copies the cottage onto every plot and lays the village: a round green, a ring road
+-- joining every front gate (lamps, bunting, flower beds, trees, benches), paths in to
+-- the town market in the middle, where the wishing well and the stalls are.
+-- Returns the plot models (Plot1, Plot2...).
 function BuildBakery.buildNeighborhood(template: Model, count: number): { Model }
 	local neighborhood = Instance.new("Folder")
 	neighborhood.Name = "Neighborhood"
+	local centre = Vector3.zero
+	local roadRadius = VILLAGE_RADIUS - ROW_OFFSET
 
-	local perRow = math.ceil(count / 2)
-	local laneStart = -(perRow / 2) * PLOT_SPACING - 20
-	local laneEnd = (perRow / 2) * PLOT_SPACING + 30
-	local market = Vector3.new(laneEnd + 40, 0, 0)
-	local west, east = laneStart - 40, market.X + 70
-	local depth = ROW_OFFSET * 2 + 200
-	part(neighborhood, "Lawn", Vector3.new(east - west, 1, depth), CFrame.new((west + east) / 2, -1, 0), Palette.Moss, Enum.Material.Grass)
+	cylinder(neighborhood, "Lawn", 1, (VILLAGE_RADIUS + 90) * 2, Vector3.new(0, -1, 0), Palette.Moss, Enum.Material.Grass)
 
-	-- The lane: cobbles down the middle of the green, out to the market.
-	local laneLength = market.X - 36 - laneStart
-	part(neighborhood, "Lane", Vector3.new(laneLength, 0.2, 10), CFrame.new(laneStart + laneLength / 2, -0.45, 0), Palette.Stone, Enum.Material.Cobblestone).CanCollide = false
-	local x = laneStart + 10
-	local previous: { Vector3 }? = nil
-	local i = 0
-	while x <= laneEnd do
-		i += 1
-		local lamps = {}
-		for _, z in { -7, 7 } do
-			local base = Vector3.new(x, 0, z)
-			Village.lampPost(neighborhood, base)
-			table.insert(lamps, base + Vector3.new(0, 9, 0))
-		end
-		-- Bunting across the lane, and along it from the last pair of lamps.
-		Village.bunting(neighborhood, lamps[1], lamps[2], 1.2)
-		if previous then
-			Village.bunting(neighborhood, previous[1], lamps[1], 2)
-			Village.bunting(neighborhood, previous[2], lamps[2], 2)
-		end
-		previous = lamps
-		-- Flower beds on the green between the lane and the front fences.
-		for _, z in { -11, 11 } do
-			Village.flowerPatch(neighborhood, Vector3.new(x + 20, 0, z), 10, 3, i)
-		end
-		x += 40
+	-- The ring road: cobbled segments all the way round.
+	local segments = 32
+	local segmentLength = 2 * math.pi * roadRadius / segments + 1
+	for i = 0, segments - 1 do
+		local angle = (i + 0.5) / segments * math.pi * 2
+		local at = Vector3.new(math.cos(angle), 0, math.sin(angle)) * roadRadius
+		local road = part(neighborhood, "RingRoad", Vector3.new(10, 0.2, segmentLength), CFrame.lookAt(at, at + Vector3.new(-math.sin(angle), 0, math.cos(angle))) + Vector3.new(0, -0.45, 0), Palette.Stone, Enum.Material.Cobblestone)
+		road.CanCollide = false
 	end
-	-- Trees and benches on the green between cottages.
-	for column = 0, perRow do
-		local gapX = (column - perRow / 2) * PLOT_SPACING
-		for _, z in { -30, 30 } do
-			Village.tree(neighborhood, Vector3.new(gapX, 0, z), 1.1, column % 2 == 0)
-		end
-		Village.bench(neighborhood, CFrame.new(gapX, 0, -11) * CFrame.Angles(0, math.pi, 0))
-		Village.bench(neighborhood, CFrame.new(gapX, 0, 11))
+
+	-- Lamps on both sides of the road with bunting between them.
+	local lampCount = 18
+	local inner, outer = {}, {}
+	for i = 0, lampCount - 1 do
+		local angle = (i + 0.5) / lampCount * math.pi * 2 -- half a step off, clear of the gate paths
+		local dir = Vector3.new(math.cos(angle), 0, math.sin(angle))
+		local a, b = dir * (roadRadius - 7), dir * (roadRadius + 7)
+		Village.lampPost(neighborhood, a)
+		Village.lampPost(neighborhood, b)
+		table.insert(inner, a + Vector3.new(0, 9, 0))
+		table.insert(outer, b + Vector3.new(0, 9, 0))
 	end
-	Village.signpost(neighborhood, Vector3.new(laneStart + 4, 0, 9), Vector3.new(1, 0, 0), "Town Market")
-	Village.signpost(neighborhood, Vector3.new(laneEnd - 6, 0, -9), Vector3.new(1, 0, 0), "Town Market")
-	Village.market(neighborhood, market, Vector3.new(-1, 0, 0))
+	for i = 1, lampCount do
+		local j = i % lampCount + 1
+		Village.bunting(neighborhood, inner[i], inner[j], 2)
+		Village.bunting(neighborhood, outer[i], outer[j], 2)
+	end
+
+	-- A path from each cottage's gate in to the market, and between the paths:
+	-- flower beds, a tree and a bench looking towards the well.
+	local plotAngle = math.pi * 2 / count
+	for i = 0, count - 1 do
+		local angle = i * plotAngle
+		local dir = Vector3.new(math.cos(angle), 0, math.sin(angle))
+		local from, to = dir * (roadRadius - 5), dir * 37
+		local length = (from - to).Magnitude
+		part(neighborhood, "MarketPath", Vector3.new(6, 0.2, length), CFrame.lookAt((from + to) / 2, to) + Vector3.new(0, -0.45, 0), Palette.Stone, Enum.Material.Cobblestone).CanCollide = false
+		Village.signpost(neighborhood, dir * (roadRadius - 10) + Vector3.new(-dir.Z, 0, dir.X) * 5, -dir, "Town Market")
+
+		local between = angle + plotAngle / 2
+		local mid = Vector3.new(math.cos(between), 0, math.sin(between))
+		Village.tree(neighborhood, mid * (roadRadius - 20), 1.1, i % 2 == 0)
+		Village.flowerPatch(neighborhood, mid * (roadRadius - 32), 8, 4, i)
+		Village.bench(neighborhood, CFrame.lookAt(mid * (roadRadius - 13), centre))
+		Village.tree(neighborhood, mid * (roadRadius + 24), 1.2, i % 2 == 1)
+	end
+
+	Village.market(neighborhood, centre, Vector3.new(1, 0, 0))
 
 	local plots = {}
 	for index, cframe in plotCFrames(count) do
@@ -872,7 +909,8 @@ end
 
 -- Lavender twilight outside, warm lamplight inside.
 function BuildBakery.applyLighting()
-	Lighting.ClockTime = 18.9
+	-- Services/DayNight sets the time of day and eases the colours below day to night.
+	Lighting.ClockTime = 7
 	Lighting.Brightness = 1.5
 	Lighting.Ambient = Color3.fromRGB(112, 96, 110)
 	Lighting.OutdoorAmbient = Color3.fromRGB(132, 116, 150)

@@ -23,6 +23,7 @@ local Ingredients = require(Shared:WaitForChild("Config"):WaitForChild("Ingredie
 local PlayerData = require(script.Parent:WaitForChild("PlayerData"))
 local Equipment = require(script.Parent.Parent:WaitForChild("World"):WaitForChild("Equipment"))
 local Crops = require(script.Parent.Parent:WaitForChild("World"):WaitForChild("Crops"))
+local DecorModels = require(script.Parent.Parent:WaitForChild("World"):WaitForChild("Decor"))
 
 type Data = PlayerData.Data
 
@@ -49,6 +50,8 @@ type Plot = {
 	locks: { [string]: Model }, -- locked doors in front of rooms not bought yet
 	shownKey: string?, -- which items are currently shown, to skip needless work
 	beds: { [number]: Bed },
+	decorFolder: Folder?, -- decorations set out by the owner
+	decorKey: string?,
 }
 
 local VACANT = 0
@@ -117,6 +120,8 @@ local function scan(model: Model): Plot
 		locks = locks,
 		shownKey = nil,
 		beds = beds,
+		decorFolder = nil,
+		decorKey = nil,
 		owner = nil,
 		kit = nil,
 	}
@@ -222,8 +227,9 @@ local function showGarden(plot: Plot, data: Data?)
 		local tagText: string? = nil
 		local action = "Plant a seed"
 		if key == "locked" then
-			tagText = "🔒 New Garden Bed"
-			action = "Unlock this bed"
+			local cost = if data then Upgrades.costFor("GardenBeds", data.upgrades.GardenBeds or 0) else nil
+			tagText = if cost then ("🔒 New bed · %d ✨"):format(cost) else "🔒 New Garden Bed"
+			action = if cost then ("Buy this bed (%d ✨)"):format(cost) else "Locked"
 		elseif crop and stage >= Crops.Stages then
 			tagText = ("%s Ready to pick!"):format(crop.icon)
 			action = "Pick " .. crop.name
@@ -243,6 +249,35 @@ local function showGarden(plot: Plot, data: Data?)
 	end
 end
 
+-- Stands the owner's chosen decorations on the cottage's decoration spots.
+local function showDecor(plot: Plot, shown: { string })
+	local key = table.concat(shown, ",")
+	if key == plot.decorKey then
+		return
+	end
+	plot.decorKey = key
+	if plot.decorFolder then
+		plot.decorFolder:Destroy()
+		plot.decorFolder = nil
+	end
+	if #shown == 0 then
+		return
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = "Decorations"
+	local origin = plot.model:GetPivot()
+	for i, id in shown do
+		local spot = DecorModels.SpotPositions[i]
+		if spot then
+			-- Face the middle of the room.
+			local base = origin * CFrame.lookAt(spot, Vector3.new(0, 0, 0))
+			DecorModels.build(id, folder, base)
+		end
+	end
+	folder.Parent = plot.model
+	plot.decorFolder = folder
+end
+
 local function viewFor(data: Data): Equipment.View
 	local now = os.time()
 	local potState: Equipment.PotState = "Empty"
@@ -255,7 +290,7 @@ local function viewFor(data: Data): Equipment.View
 		potLeft = (data.pot.readyAt or 0) - now
 		potState = if potLeft <= 0 then "Ready" else "Mixing"
 		potColor = recipe.glow
-		potName = recipe.name
+		potName = if (data.pot.batches or 1) > 1 then ("%d× %s"):format(data.pot.batches :: number, recipe.name) else recipe.name
 	end
 	local ovenCount = Upgrades.ovenCount(data.upgrades)
 	local baking, ready = 0, 0
@@ -337,6 +372,7 @@ local function release(player: Player)
 	setOwner(plot, nil)
 	showItems(plot, {})
 	showGarden(plot, nil)
+	showDecor(plot, {})
 end
 
 -- Repaint a player's pot and oven from their latest data (called on every change).
@@ -348,6 +384,7 @@ function Plots.refresh(player: Player, data: Data)
 	if plot then
 		showItems(plot, data.owned)
 		showGarden(plot, data)
+		showDecor(plot, data.decor)
 	end
 end
 

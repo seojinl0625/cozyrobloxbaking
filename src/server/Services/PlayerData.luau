@@ -26,6 +26,7 @@ export type Pot = {
 	recipeId: string?,
 	readyAt: number?, -- os.time() when the batter is mixed
 	last: string?, -- the last recipe mixed, so E at the pot can mix it again
+	batches: number?, -- batches of batter in the pot (a Bigger Mixing Pot holds more)
 }
 
 export type Wish = {
@@ -44,7 +45,9 @@ export type Data = {
 	upgrades: { [string]: number },
 	recipes: { [string]: boolean },
 	pot: Pot,
-	owned: { [string]: boolean }, -- furniture and rooms bought in the shop (Config/Shop)
+	owned: { [string]: boolean }, -- furniture, rooms (Config/Shop) and decorations (Config/Decor)
+	decor: { string }, -- decorations set out in the cottage, in spot order
+	market: { cycle: number, bought: { [string]: number } }, -- purchases this restock
 	ovens: { [string]: Oven }, -- clay ovens, keyed by slot number as a string ("1", "2"...)
 	garden: { [string]: Plot }, -- keyed by bed number as a string
 	wishes: { Wish },
@@ -78,6 +81,8 @@ local function defaultData(): Data
 		recipes = { [Recipes.StarterId] = true },
 		pot = {},
 		owned = {},
+		decor = {},
+		market = { cycle = 0, bought = {} },
 		ovens = {},
 		garden = {},
 		wishes = {},

@@ -16,6 +16,7 @@ local Bakery = require(script.Parent.Services.Bakery)
 local Wishes = require(script.Parent.Services.Wishes)
 local Plots = require(script.Parent.Services.Plots)
 local Customers = require(script.Parent.Services.Customers)
+local DayNight = require(script.Parent.Services.DayNight)
 local BuildBakery = require(script.Parent.World.BuildBakery)
 
 -- Remotes ------------------------------------------------------------------
@@ -133,7 +134,9 @@ local function hookPrompt(prompt: Instance)
 		if stationId == "Bed" and holder:GetAttribute("Ready") ~= true then
 			local cropId = holder:GetAttribute("CropId")
 			if holder:GetAttribute("Locked") == true then
-				openPanel:FireClient(player, "Upgrades")
+				-- E at a locked bed buys the next garden bed straight away.
+				local ok, message = Bakery.handle(player, "BuyUpgrade", "GardenBeds")
+				notify:FireClient(player, if ok then "🌱 A new garden bed is ready to plant!" else message or "Can't buy that yet")
 				return
 			elseif cropId == nil or cropId == "" then
 				openPanel:FireClient(player, "Garden") -- empty bed: choose a seed
@@ -150,6 +153,10 @@ local function hookPrompt(prompt: Instance)
 			end
 			return
 		end
+		if stationId == "Stall" then
+			openPanel:FireClient(player, "Market", holder:GetAttribute("StallId"))
+			return
+		end
 		openPanel:FireClient(player, stationId)
 	end)
 end
@@ -161,4 +168,13 @@ Workspace.DescendantAdded:Connect(hookPrompt)
 
 Plots.start(plotModels)
 Customers.start(notify)
+DayNight.onChanged(function(isNight)
+	local message = if isNight
+		then "🌙 Night falls over the hollow. The shop is closed until morning, but your garden keeps growing and you can decorate."
+		else "☀️ Good morning! The shop is open and visitors are on their way."
+	for _, player in Players:GetPlayers() do
+		notify:FireClient(player, message)
+	end
+end)
+DayNight.start()
 PlayerData.start()

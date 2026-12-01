@@ -27,6 +27,7 @@ local Visitors = require(Config:WaitForChild("Visitors"))
 
 local PlayerData = require(script.Parent:WaitForChild("PlayerData"))
 local Plots = require(script.Parent:WaitForChild("Plots"))
+local DayNight = require(script.Parent:WaitForChild("DayNight"))
 local Characters = require(script.Parent.Parent:WaitForChild("World"):WaitForChild("Characters"))
 local Build = require(script.Parent.Parent:WaitForChild("World"):WaitForChild("Build"))
 
@@ -51,7 +52,10 @@ local SPOTS = {
 	Vector3.new(2, 0, 11.5),
 }
 -- The way in: along the lane, through the gate, in the front door.
-local ENTRY = { Vector3.new(0, 0, 82), Vector3.new(0, 0, 62), Vector3.new(0, 0, 30), Vector3.new(0, 0, 20) }
+-- They come from the market side of the ring road (YardDepth + 10), in through the
+-- front gate, up the stepping stones and in the front door.
+local YARD = Constants.YardDepth
+local ENTRY = { Vector3.new(0, 0, YARD + 10), Vector3.new(0, 0, YARD - 12), Vector3.new(0, 0, 30), Vector3.new(0, 0, 20) }
 
 type Customer = {
 	player: Player,
@@ -80,7 +84,7 @@ local function say(player: Player, message: string)
 end
 
 local function interval(data: Data): number
-	local comfort = Shop.comfort(data.owned)
+	local comfort = Shop.comfort(data.owned, data.decor)
 	return rng:NextNumber(22, 34) / (1 + comfort * 0.04)
 end
 
@@ -210,7 +214,7 @@ local function pay(customer: Customer): (boolean, string)
 	end
 	local bonus = if customer.vip then VIP_BONUS else CUSTOMER_BONUS
 	local price = math.floor(Upgrades.sellPrice(recipe.sellPrice, data.upgrades, enchanted) * bonus + 0.5)
-	local tip = math.floor(price * Shop.comfort(data.owned) * 0.01 + 0.5)
+	local tip = math.floor(price * Shop.comfort(data.owned, data.decor) * 0.01 + 0.5)
 	data.coins += price + tip
 	data.stats.sold += 1
 	data.stats.earned += price + tip
@@ -298,7 +302,7 @@ local function visit(player: Player, plot: Model, state: State, spot: number)
 	task.wait(2.5)
 
 	-- Leave the way they came.
-	local out = { (origin * CFrame.new(0, 0, 20)).Position, (origin * CFrame.new(0, 0, 30)).Position, (origin * CFrame.new(0, 0, 62)).Position, (origin * CFrame.new(ENTRY[1])).Position }
+	local out = { (origin * CFrame.new(0, 0, 20)).Position, (origin * CFrame.new(0, 0, 30)).Position, (origin * CFrame.new(ENTRY[2])).Position, (origin * CFrame.new(ENTRY[1])).Position }
 	walk(customer, out)
 	customer.gone = true
 	model:Destroy()
@@ -355,7 +359,10 @@ function Customers.start(notifyEvent: RemoteEvent)
 						state = { nextAt = now + FIRST_VISIT, customers = {} }
 						states[player] = state
 					end
-					if now >= state.nextAt then
+					if DayNight.isNight() then
+						-- The shop is closed: the first visitor comes a little after sunrise.
+						state.nextAt = math.max(state.nextAt, now + 8)
+					elseif now >= state.nextAt then
 						state.nextAt = now + interval(data)
 						local spot = freeSpot(state, Shop.seats(data.owned))
 						if spot then

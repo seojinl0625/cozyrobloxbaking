@@ -16,5 +16,16 @@ return table.freeze({
 	MixSeconds = 5,
 	-- One identical cottage per player. Keep Max Players (Game Settings) the same.
 	PlotCount = 6,
+	-- The village is a ring of cottages around the town market. Each cottage's front
+	-- yard runs YardDepth studs from its centre out to the ring road, and cottages sit
+	-- VillageRadius studs from the middle of the market (a short walk).
+	YardDepth = 55,
+	VillageRadius = 140,
+	-- Day and night (Services/DayNight). Nights are short; the shop is closed then,
+	-- but the garden keeps growing and you can still decorate.
+	DaySeconds = 480,
+	NightSeconds = 120,
+	-- The market restocks every few minutes (Config/Market).
+	MarketRestockSeconds = 240,
 	FairyBulbTag = "FairyBulb",
 })
