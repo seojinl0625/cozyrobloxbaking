@@ -124,7 +124,7 @@ end
 
 local function smallButton(row: Frame, text: string, enabled: boolean, rightOffset: number, onClick: () -> ())
 	local b = Widgets.button(row, text, enabled, onClick)
-	b.Size = UDim2.fromOffset(48, 40)
+	b.Size = UDim2.fromOffset(34, 30)
 	b.AnchorPoint = Vector2.new(1, 0.5)
 	b.Position = UDim2.new(1, -rightOffset, 0.5, 0)
 end
@@ -147,7 +147,7 @@ function renderers.Pantry()
 				request("BuyIngredient", ingredient.id, 1)
 			end
 		)
-		smallButton(row, "x5", data.coins >= price * 5, 140, function()
+		smallButton(row, "x5", data.coins >= price * 5, 112, function()
 			request("BuyIngredient", ingredient.id, 5)
 		end)
 	end
@@ -412,7 +412,7 @@ function renderers.Display()
 			end,
 			Palette.Starlight
 		)
-		smallButton(row, "↩", filled > 0, 140, function()
+		smallButton(row, "↩", filled > 0, 112, function()
 			request("ClearCase", index)
 		end)
 	end
@@ -443,7 +443,7 @@ function renderers.Wishes()
 				end,
 				Palette.Lavender
 			)
-			smallButton(row, "✕", true, 140, function()
+			smallButton(row, "✕", true, 112, function()
 				request("DeclineWish", i)
 			end)
 			note(i * 2, ('"...%s." %s, %s'):format(wish.reason, customer.name, customer.about))
@@ -770,28 +770,37 @@ local function buildTravel()
 	local bar = Instance.new("Frame")
 	bar.Name = "Travel"
 	bar.BackgroundTransparency = 1
+	-- In its own ScreenGui that ignores the top bar inset, so the buttons sit right at
+	-- the top of the screen, centred between Roblox's own menu buttons.
+	local topGui = Instance.new("ScreenGui")
+	topGui.Name = "CozyTravel"
+	topGui.ResetOnSpawn = false
+	topGui.IgnoreGuiInset = true
+	topGui.DisplayOrder = 2
+	topGui.Parent = gui.Parent
 	bar.AnchorPoint = Vector2.new(0.5, 0)
-	bar.Position = UDim2.new(0.5, 0, 0, 16)
-	bar.Size = UDim2.fromOffset(#TRAVEL * 118, 44)
-	bar.Parent = gui
+	bar.Position = UDim2.new(0.5, 0, 0, 10)
+	bar.Size = UDim2.fromOffset(0, 30)
+	bar.AutomaticSize = Enum.AutomaticSize.X
+	bar.Parent = topGui
 	local layout = Instance.new("UIListLayout")
 	layout.FillDirection = Enum.FillDirection.Horizontal
 	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-	layout.Padding = UDim.new(0, 8)
+	layout.Padding = UDim.new(0, 6)
 	layout.Parent = bar
 	for i, place in TRAVEL do
 		local b = Instance.new("TextButton")
 		b.Name = place.label
 		b.LayoutOrder = i
-		b.Size = UDim2.fromOffset(110, 44)
+		b.Size = UDim2.fromOffset(84, 30)
 		b.BackgroundColor3 = if i == 1 then Palette.Sage else Palette.Butter
 		b.Font = Widgets.HeadingFont
-		b.TextSize = 20
+		b.TextSize = 14
 		b.TextColor3 = if i == 1 then Palette.Butter else Palette.Ink
 		b.Text = ("%s %s"):format(place.icon, place.label)
 		b.AutoButtonColor = true
-		Widgets.corner(b, 22)
-		Widgets.gradientStroke(b, Palette.Gilt, Palette.Rose, 2)
+		Widgets.corner(b, 15)
+		Widgets.gradientStroke(b, Palette.Gilt, Palette.Rose, 1.5)
 		b.Activated:Connect(function()
 			teleportTo(place.go())
 		end)
@@ -803,61 +812,61 @@ local function buildHud()
 	local function pill(name: string, x: number, width: number, y: number?): TextLabel
 		local frame = Instance.new("Frame")
 		frame.Name = name
-		frame.Size = UDim2.fromOffset(width, 48)
-		frame.Position = UDim2.fromOffset(x, y or 16)
+		frame.Size = UDim2.fromOffset(width, 32)
+		frame.Position = UDim2.fromOffset(x, y or 8)
 		frame.BackgroundColor3 = Palette.Butter
-		Widgets.corner(frame, 24)
-		Widgets.gradientStroke(frame, Palette.Gilt, Palette.Rose, 2)
+		Widgets.corner(frame, 16)
+		Widgets.gradientStroke(frame, Palette.Gilt, Palette.Rose, 1.5)
 		frame.Parent = gui
-		return Widgets.label(frame, "...", 24, {
+		return Widgets.label(frame, "...", 17, {
 			Size = UDim2.fromScale(1, 1),
 			Font = Widgets.HeadingFont,
 			TextXAlignment = Enum.TextXAlignment.Center,
 		})
 	end
-	coinsLabel = pill("Glimmer", 16, 150)
-	wishesLabel = pill("Wishes", 174, 100)
-	clockLabel = pill("DayClock", 16, 258, 70)
-	clockLabel.TextSize = 18
+	coinsLabel = pill("Glimmer", 12, 110)
+	wishesLabel = pill("Wishes", 128, 70)
+	clockLabel = pill("DayClock", 12, 210, 46)
+	clockLabel.TextSize = 13
 
 	local bar = Instance.new("Frame")
 	bar.Name = "Shortcuts"
 	bar.BackgroundTransparency = 1
 	bar.AnchorPoint = Vector2.new(0.5, 1)
-	bar.Position = UDim2.new(0.5, 0, 1, -16)
-	bar.Size = UDim2.fromOffset(#PANELS * 66, 64)
+	bar.Position = UDim2.new(0.5, 0, 1, -76) -- above the Roblox backpack hotbar (held treats live there)
+	bar.Size = UDim2.fromOffset(#PANELS * 50, 48)
 	bar.Parent = gui
 	local layout = Instance.new("UIListLayout")
 	layout.FillDirection = Enum.FillDirection.Horizontal
 	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-	layout.Padding = UDim.new(0, 6)
+	layout.Padding = UDim.new(0, 4)
 	layout.Parent = bar
 
 	for _, info in PANELS do
 		local b = Instance.new("TextButton")
 		b.Name = info.id
-		b.Size = UDim2.fromOffset(60, 64)
+		b.Size = UDim2.fromOffset(46, 48)
 		b.BackgroundColor3 = Palette.Sage
 		b.Text = ""
-		Widgets.corner(b, 16)
+		Widgets.corner(b, 12)
 		-- Icon on top, its name underneath so every button says what it does.
-		Widgets.label(b, info.icon, 26, {
+		Widgets.label(b, info.icon, 19, {
 			Name = "Icon",
-			Size = UDim2.new(1, 0, 0, 38),
-			Position = UDim2.fromOffset(0, 3),
+			Size = UDim2.new(1, 0, 0, 28),
+			Position = UDim2.fromOffset(0, 2),
 			Font = Enum.Font.SourceSans,
 			TextXAlignment = Enum.TextXAlignment.Center,
 		})
-		Widgets.label(b, info.short, 12, {
+		Widgets.label(b, info.short, 10, {
 			Name = "Caption",
-			Size = UDim2.new(1, -4, 0, 16),
-			Position = UDim2.new(0, 2, 1, -21),
+			Size = UDim2.new(1, -4, 0, 12),
+			Position = UDim2.new(0, 2, 1, -16),
 			Font = Enum.Font.GothamBold,
 			TextColor3 = Palette.Butter,
 			TextScaled = true,
 			TextXAlignment = Enum.TextXAlignment.Center,
 		})
-		Widgets.stroke(b, Palette.Gilt, 2)
+		Widgets.stroke(b, Palette.Gilt, 1.5)
 		b.Activated:Connect(function()
 			if currentPanel == info.id then
 				BakeryUI.close()

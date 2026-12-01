@@ -33,6 +33,207 @@ function Village.tree(parent: Instance, base: Vector3, scale: number, blossom: b
 	ball(parent, "Canopy", Vector3.new(6, 5, 6) * scale, top + Vector3.new(0, 5.4 * scale, 0), leaf, Enum.Material.Grass)
 end
 
+-- More kinds of tree, so the village and the forest don't look copy-pasted. Each
+-- takes a base on the ground and a scale; `rng` varies small details.
+
+local PINE = Color3.fromRGB(52, 92, 62)
+local PINE_LIGHT = Color3.fromRGB(70, 112, 72)
+local BIRCH_BARK = Color3.fromRGB(236, 230, 218)
+local BIRCH_LEAF = Color3.fromRGB(168, 196, 98)
+local MAPLE = { Color3.fromRGB(226, 120, 58), Color3.fromRGB(204, 86, 56), Color3.fromRGB(238, 168, 72) }
+local APPLE = Color3.fromRGB(206, 52, 52)
+
+-- A tall pine: tiers of dark needles getting smaller towards the top.
+function Village.pine(parent: Instance, base: Vector3, scale: number)
+	cylinder(parent, "Trunk", 4 * scale, 1.2 * scale, base + Vector3.new(0, 2 * scale, 0), Palette.Walnut, Enum.Material.Wood)
+	local tiers = { { 9, 3.2 }, { 7.4, 3 }, { 5.8, 2.8 }, { 4.2, 2.6 }, { 2.6, 2.4 }, { 1.2, 2 } }
+	local y = 3.2
+	for i, tier in tiers do
+		ball(parent, "Needles", Vector3.new(tier[1], tier[2], tier[1]) * scale, base + Vector3.new(0, y * scale, 0), if i % 2 == 0 then PINE_LIGHT else PINE, Enum.Material.Grass)
+		y += tier[2] * 0.72
+	end
+end
+
+-- A slim white birch with a light, airy canopy.
+function Village.birch(parent: Instance, base: Vector3, scale: number, rng: Random)
+	local height = 12 * scale
+	cylinder(parent, "Trunk", height, 0.8 * scale, base + Vector3.new(0, height / 2, 0), BIRCH_BARK, Enum.Material.Wood)
+	for i = 1, 5 do
+		local y = i * height / 6
+		ghost(part(parent, "BarkMark", Vector3.new(0.5 * scale, 0.12, 0.84 * scale), CFrame.new(base + Vector3.new(0, y, 0)) * CFrame.Angles(0, i * 1.3, 0), Palette.NightInk))
+	end
+	for i = 1, 6 do
+		local a = i * 1.05 + rng:NextNumber(0, 0.5)
+		local r = rng:NextNumber(1, 2.6) * scale
+		local h = height - rng:NextNumber(0, 4) * scale
+		ball(parent, "Leaves", Vector3.new(4, 3, 4) * scale, base + Vector3.new(math.cos(a) * r, h, math.sin(a) * r), if i % 2 == 0 then BIRCH_LEAF else Palette.Moss, Enum.Material.Grass)
+	end
+end
+
+-- An autumn maple in orange and red.
+function Village.maple(parent: Instance, base: Vector3, scale: number, rng: Random)
+	local trunk = 8 * scale
+	cylinder(parent, "Trunk", trunk, 1.4 * scale, base + Vector3.new(0, trunk / 2, 0), Palette.Walnut, Enum.Material.Wood)
+	local top = base + Vector3.new(0, trunk, 0)
+	ball(parent, "Canopy", Vector3.new(11, 7, 11) * scale, top + Vector3.new(0, 2, 0), MAPLE[1], Enum.Material.Grass)
+	for i = 1, 5 do
+		local a = i * 1.25
+		ball(parent, "Canopy", Vector3.new(5.5, 4.5, 5.5) * scale, top + Vector3.new(math.cos(a) * 4 * scale, rng:NextNumber(0, 3) * scale, math.sin(a) * 4 * scale), MAPLE[i % 3 + 1], Enum.Material.Grass)
+	end
+end
+
+-- A round little apple tree with red apples.
+function Village.appleTree(parent: Instance, base: Vector3, scale: number, rng: Random)
+	local trunk = 5 * scale
+	cylinder(parent, "Trunk", trunk, 1.1 * scale, base + Vector3.new(0, trunk / 2, 0), Palette.Walnut, Enum.Material.Wood)
+	local crown = base + Vector3.new(0, trunk + 2.5 * scale, 0)
+	ball(parent, "Canopy", Vector3.new(8, 6.5, 8) * scale, crown, Palette.Leaf, Enum.Material.Grass)
+	for i = 1, 9 do
+		local a = i * 2.4
+		local y = rng:NextNumber(-1.8, 1.8)
+		local r = math.sqrt(math.max(0, 1 - (y / 3.25) ^ 2)) * 3.9
+		ghost(ball(parent, "Apple", Vector3.new(0.6, 0.6, 0.6) * scale, crown + Vector3.new(math.cos(a) * r, y, math.sin(a) * r) * scale, APPLE, Enum.Material.SmoothPlastic))
+	end
+end
+
+-- A low round bush, sometimes with berries or flowers.
+function Village.bush(parent: Instance, base: Vector3, scale: number, rng: Random)
+	local green = if rng:NextNumber() < 0.5 then Palette.Leaf else Palette.Moss
+	ball(parent, "Bush", Vector3.new(4, 2.6, 4) * scale, base + Vector3.new(0, 1 * scale, 0), green, Enum.Material.Grass)
+	ball(parent, "Bush", Vector3.new(3, 2.2, 3) * scale, base + Vector3.new(1.4 * scale, 0.8 * scale, 0.6 * scale), Palette.Moss, Enum.Material.Grass)
+	if rng:NextNumber() < 0.5 then
+		local dot = FLOWER_COLORS[rng:NextInteger(1, #FLOWER_COLORS)]
+		for i = 1, 6 do
+			local a = i * 1.1
+			ghost(ball(parent, "Berry", Vector3.new(0.4, 0.4, 0.4) * scale, base + Vector3.new(math.cos(a) * 1.7, 1.6 + (i % 2) * 0.5, math.sin(a) * 1.7) * scale, dot, Enum.Material.SmoothPlastic))
+		end
+	end
+end
+
+-- A tree wrapped in fairy lights, glowing warmly at dusk.
+function Village.fairyTree(parent: Instance, base: Vector3, scale: number)
+	Village.tree(parent, base, scale)
+	local top = base + Vector3.new(0, 9 * scale, 0)
+	for i = 0, 23 do
+		local t = i / 24
+		local a = t * math.pi * 6
+		local y = 2 * scale - t * 6 * scale
+		local r = (4.5 + t * 1.5) * scale
+		ghost(ball(parent, "FairyBulb", Vector3.new(0.35, 0.35, 0.35), top + Vector3.new(math.cos(a) * r, y + 3 * scale, math.sin(a) * r), if i % 4 == 0 then Palette.Rose else Palette.FairyWarm, Enum.Material.Neon))
+	end
+	local glow = ghost(part(parent, "TreeGlow", Vector3.new(0.2, 0.2, 0.2), CFrame.new(top + Vector3.new(0, 2, 0)), Palette.FairyWarm))
+	glow.Transparency = 1
+	light(glow, Palette.FairyWarm, 16, 0.8)
+end
+
+-- One of the tree kinds above, picked by `rng`.
+function Village.anyTree(parent: Instance, base: Vector3, scale: number, rng: Random)
+	local roll = rng:NextNumber()
+	if roll < 0.3 then
+		Village.pine(parent, base, scale * rng:NextNumber(0.9, 1.4))
+	elseif roll < 0.45 then
+		Village.birch(parent, base, scale, rng)
+	elseif roll < 0.6 then
+		Village.maple(parent, base, scale, rng)
+	elseif roll < 0.72 then
+		Village.appleTree(parent, base, scale, rng)
+	elseif roll < 0.8 then
+		Village.tree(parent, base, scale, true)
+	else
+		Village.tree(parent, base, scale)
+	end
+end
+
+-- A ring of forest between two radii around `centre`, thick enough that the world
+-- never seems to end: mixed trees and bushes, toadstools, with tall pines at the back.
+function Village.forest(parent: Instance, centre: Vector3, inner: number, outer: number, seed: number)
+	local folder = Instance.new("Folder")
+	folder.Name = "Forest"
+	folder.Parent = parent
+	local rng = Random.new(seed)
+	local rings = math.floor((outer - inner) / 22)
+	for ring = 0, rings do
+		local radius = inner + ring * 22
+		local count = math.floor(2 * math.pi * radius / 24)
+		local offset = rng:NextNumber(0, math.pi * 2)
+		for i = 1, count do
+			local angle = offset + i / count * math.pi * 2 + rng:NextNumber(-0.04, 0.04)
+			local r = radius + rng:NextNumber(-7, 7)
+			local at = centre + Vector3.new(math.cos(angle) * r, 0, math.sin(angle) * r)
+			if ring >= rings - 1 then
+				Village.pine(folder, at, rng:NextNumber(1.5, 2.2)) -- a tall dark wall at the back
+			else
+				Village.anyTree(folder, at, rng:NextNumber(0.9, 1.4), rng)
+				if rng:NextNumber() < 0.35 then
+					Village.bush(folder, at + Vector3.new(rng:NextNumber(-7, 7), 0, rng:NextNumber(-7, 7)), rng:NextNumber(0.8, 1.3), rng)
+				end
+			end
+		end
+	end
+end
+
+-- Small lantern on a post for lighting paths.
+function Village.pathLantern(parent: Instance, base: Vector3)
+	cylinder(parent, "LanternPost", 4, 0.3, base + Vector3.new(0, 2, 0), Palette.Walnut, Enum.Material.Wood)
+	part(parent, "LanternArm", Vector3.new(0.2, 0.2, 1.2), CFrame.new(base + Vector3.new(0, 3.9, 0.5)), Palette.Walnut, Enum.Material.Wood)
+	local lantern = part(parent, "Lantern", Vector3.new(0.7, 0.9, 0.7), CFrame.new(base + Vector3.new(0, 3.3, 1)), Palette.Bulb, Enum.Material.Neon)
+	lantern.Transparency = 0.15
+	ghost(part(parent, "LanternCap", Vector3.new(0.9, 0.15, 0.9), CFrame.new(base + Vector3.new(0, 3.82, 1)), Palette.Gilt, Enum.Material.Metal))
+	light(lantern, Palette.Bulb, 12, 0.8)
+end
+
+-- A string of glowing fairy bulbs between two points, sagging a little.
+function Village.stringLights(parent: Instance, from: Vector3, to: Vector3, sag: number?)
+	local droop = sag or 1.5
+	local length = (to - from).Magnitude
+	local count = math.max(3, math.floor(length / 2))
+	local previous = from
+	for i = 1, count do
+		local t = i / count
+		local point = from:Lerp(to, t) - Vector3.new(0, math.sin(t * math.pi) * droop, 0)
+		Build.strand(parent, "LightString", previous, point, 0.05, Palette.NightInk)
+		if i < count then
+			ghost(ball(parent, "StringBulb", Vector3.new(0.35, 0.45, 0.35), point - Vector3.new(0, 0.3, 0), if i % 3 == 0 then Palette.Rose elseif i % 3 == 1 then Palette.FairyWarm else Palette.Starlight, Enum.Material.Neon))
+		end
+		previous = point
+	end
+	local glow = ghost(part(parent, "StringGlow", Vector3.new(0.2, 0.2, 0.2), CFrame.new(from:Lerp(to, 0.5) - Vector3.new(0, droop, 0)), Palette.FairyWarm))
+	glow.Transparency = 1
+	light(glow, Palette.FairyWarm, 14, 0.6)
+end
+
+-- A 3D gravel path: a pebbly bed scattered with real little stones in mixed sizes
+-- and colours. `cframe` is the middle of the path on the ground, length along -Z.
+local GRAVEL_COLORS = {
+	Color3.fromRGB(168, 160, 150),
+	Color3.fromRGB(146, 138, 128),
+	Color3.fromRGB(190, 178, 160),
+	Color3.fromRGB(128, 122, 116),
+	Color3.fromRGB(176, 152, 128),
+}
+function Village.gravel(parent: Instance, cframe: CFrame, width: number, length: number, seed: number)
+	local bed = part(parent, "GravelBed", Vector3.new(width, 0.3, length), cframe * CFrame.new(0, -0.4, 0), Color3.fromRGB(158, 148, 134), Enum.Material.Pebble)
+	bed.CanCollide = false
+	local rng = Random.new(seed)
+	local count = math.floor(width * length * 0.11)
+	for _ = 1, count do
+		local size = rng:NextNumber(0.35, 0.85)
+		local at = cframe * CFrame.new(rng:NextNumber(-width / 2 + 0.3, width / 2 - 0.3), -0.25 + size * 0.15, rng:NextNumber(-length / 2, length / 2)) * CFrame.Angles(0, rng:NextNumber(0, 6.28), 0)
+		local stone = ghost(ball(parent, "Pebble", Vector3.new(size, size * 0.55, size * rng:NextNumber(0.7, 1.1)), at, GRAVEL_COLORS[rng:NextInteger(1, #GRAVEL_COLORS)], Enum.Material.Slate))
+		stone.CastShadow = false
+	end
+	-- A neat edging of bigger stones along both sides.
+	for _, side in { -1, 1 } do
+		local edges = math.floor(length / 1.6)
+		for i = 0, edges do
+			local z = -length / 2 + i * (length / math.max(edges, 1))
+			local s = rng:NextNumber(0.8, 1.2)
+			local stone = ghost(ball(parent, "EdgeStone", Vector3.new(s, s * 0.6, s * 1.2), cframe * CFrame.new(side * (width / 2 + 0.2), -0.15, z), GRAVEL_COLORS[rng:NextInteger(1, #GRAVEL_COLORS)], Enum.Material.Slate))
+			stone.CastShadow = false
+		end
+	end
+end
+
 -- A mound of greenery dotted with flowers.
 function Village.flowerPatch(parent: Instance, base: Vector3, width: number, depth: number, seed: number)
 	local mound = ball(parent, "FlowerBed", Vector3.new(width, 1.2, depth), base + Vector3.new(0, 0.1, 0), Palette.Moss, Enum.Material.Grass)
@@ -333,7 +534,7 @@ function Village.frontYard(parent: Instance, halfW: number, halfD: number, laneZ
 		local stone = cylinder(parent, "SteppingStone", 0.3, 2.6, Vector3.new(math.sin(i * 0.7) * 1.2, -0.35, z), Palette.Stone, Enum.Material.Slate)
 		stone.CanCollide = false
 	end
-	part(parent, "GatePath", Vector3.new(6, 0.2, laneZ - fenceZ - 4), CFrame.new(0, -0.45, (fenceZ + laneZ - 4) / 2), Palette.Stone, Enum.Material.Cobblestone).CanCollide = false
+	Village.gravel(parent, CFrame.new(0, 0, (fenceZ + laneZ - 4) / 2), 6, laneZ - fenceZ - 4, 7)
 	-- Flower beds along both sides of the path.
 	for _, x in { -5.5, 5.5 } do
 		for i = 0, 2 do
@@ -354,12 +555,19 @@ function Village.frontYard(parent: Instance, halfW: number, halfD: number, laneZ
 	part(parent, "MailFlag", Vector3.new(0.1, 0.8, 0.3), CFrame.new(6.65, 4.2, fenceZ + 1.3), Palette.Starlight)
 	Village.bench(parent, CFrame.new(-14, 0, halfD + 9) * CFrame.Angles(0, math.rad(-90), 0))
 	-- Trees around the house.
-	Village.tree(parent, Vector3.new(-halfW - 20, 0, -halfD + 4), 1.2)
+	-- Trees around the house: a mix of kinds, so the yard feels lived in.
+	local rng = Random.new(42)
+	Village.pine(parent, Vector3.new(-halfW - 20, 0, -halfD + 4), 1.3)
 	Village.tree(parent, Vector3.new(halfW + 22, 0, -halfD + 2), 1.1, true)
-	Village.tree(parent, Vector3.new(-halfW + 6, 0, -halfD - 18), 1)
-	Village.tree(parent, Vector3.new(halfW - 10, 0, -halfD - 20), 1.3)
-	Village.tree(parent, Vector3.new(-halfW - 18, 0, fenceZ - 8), 0.9, true)
-	Village.tree(parent, Vector3.new(halfW + 24, 0, fenceZ - 6), 1)
+	Village.birch(parent, Vector3.new(-halfW + 6, 0, -halfD - 18), 1, rng)
+	Village.maple(parent, Vector3.new(halfW - 10, 0, -halfD - 20), 1.1, rng)
+	Village.appleTree(parent, Vector3.new(-halfW - 18, 0, fenceZ - 8), 1, rng)
+	Village.fairyTree(parent, Vector3.new(halfW + 24, 0, fenceZ - 6), 0.9)
+	Village.bush(parent, Vector3.new(-halfW - 4, 0, halfD + 6), 1, rng)
+	Village.bush(parent, Vector3.new(halfW + 2, 0, halfD + 8), 1.1, rng)
+	-- Lanterns either side of the gate.
+	Village.pathLantern(parent, Vector3.new(-4.6, 0, fenceZ + 1.5))
+	Village.pathLantern(parent, Vector3.new(4.6, 0, fenceZ + 1.5))
 end
 
 return Village

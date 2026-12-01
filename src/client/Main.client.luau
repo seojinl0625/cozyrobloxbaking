@@ -6,6 +6,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Constants = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Constants"))
 local BakeryUI = require(script.Parent:WaitForChild("UI"):WaitForChild("BakeryUI"))
 local World = require(script.Parent:WaitForChild("World"))
+local Prompts = require(script.Parent:WaitForChild("Prompts"))
+local Gestures = require(script.Parent:WaitForChild("Gestures"))
 
 local remotes = ReplicatedStorage:WaitForChild(Constants.RemotesFolderName)
 local requestRemote = remotes:WaitForChild("Request") :: RemoteFunction
@@ -32,6 +34,8 @@ end
 
 BakeryUI.init(request)
 World.start()
+Prompts.start()
+Gestures.start()
 
 stateEvent.OnClientEvent:Connect(function(snapshot)
 	BakeryUI.setState(snapshot)

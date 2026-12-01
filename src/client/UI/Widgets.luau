@@ -70,13 +70,13 @@ function Widgets.button(parent: Instance, text: string, enabled: boolean, onClic
 	local b = Instance.new("TextButton")
 	b.AutoButtonColor = enabled
 	b.Font = Widgets.HeadingFont
-	b.TextSize = 18
+	b.TextSize = 15
 	b.Text = text
 	b.TextColor3 = if enabled then Palette.Butter else Palette.Walnut
 	b.BackgroundColor3 = if enabled then Palette.SageDark else Palette.Parchment
 	b.BackgroundTransparency = 0
-	b.Size = UDim2.fromOffset(120, 40)
-	Widgets.corner(b, 10)
+	b.Size = UDim2.fromOffset(96, 32)
+	Widgets.corner(b, 9)
 	if enabled then
 		b.Activated:Connect(onClick)
 	end
@@ -98,29 +98,29 @@ function Widgets.row(
 ): Frame
 	local row = Instance.new("Frame")
 	row.LayoutOrder = order
-	row.Size = UDim2.new(1, -8, 0, 64)
+	row.Size = UDim2.new(1, -8, 0, 52)
 	row.BackgroundColor3 = Palette.Butter
 	Widgets.corner(row, 12)
 	Widgets.stroke(row, accent or Palette.Parchment, if accent then 3 else 2)
 
-	local iconLabel = Widgets.label(row, icon, 30, {
-		Size = UDim2.fromOffset(48, 64),
+	local iconLabel = Widgets.label(row, icon, 24, {
+		Size = UDim2.fromOffset(40, 52),
 		Position = UDim2.fromOffset(8, 0),
 		TextXAlignment = Enum.TextXAlignment.Center,
 		Font = Enum.Font.SourceSans,
 	})
 	iconLabel.TextYAlignment = Enum.TextYAlignment.Center
 
-	Widgets.label(row, title, 20, {
+	Widgets.label(row, title, 16, {
 		Font = Widgets.HeadingFont,
-		Position = UDim2.fromOffset(60, 8),
-		Size = UDim2.new(1, -200, 0, 24),
+		Position = UDim2.fromOffset(52, 6),
+		Size = UDim2.new(1, -170, 0, 20),
 		TextTruncate = Enum.TextTruncate.AtEnd,
 	})
 	Widgets.label(row, subtitle, 14, {
 		Name = "Subtitle",
-		Position = UDim2.fromOffset(60, 34),
-		Size = UDim2.new(1, -200, 0, 22),
+		Position = UDim2.fromOffset(52, 27),
+		Size = UDim2.new(1, -170, 0, 18),
 		TextColor3 = Palette.Walnut,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 	})
@@ -128,7 +128,7 @@ function Widgets.row(
 	if buttonText and onClick then
 		local b = Widgets.button(row, buttonText, enabled, onClick)
 		b.AnchorPoint = Vector2.new(1, 0.5)
-		b.Position = UDim2.new(1, -12, 0.5, 0)
+		b.Position = UDim2.new(1, -10, 0.5, 0)
 	end
 
 	row.Parent = parent

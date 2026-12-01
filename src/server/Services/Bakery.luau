@@ -29,6 +29,8 @@ local rng = Random.new()
 
 local DayNight = require(script.Parent:WaitForChild("DayNight"))
 local Showcase = require(script.Parent.Parent:WaitForChild("World"):WaitForChild("Showcase"))
+local Carry = require(script.Parent:WaitForChild("Carry"))
+local Gestures = require(script.Parent:WaitForChild("Gestures"))
 
 local Bakery = {}
 
@@ -102,6 +104,7 @@ function actions.StartMix(_player, data, recipeId, wanted)
 		add(data.ingredients, ingredientId, -needed * batches)
 	end
 	data.pot = { recipeId = recipe.id, readyAt = os.time() + Constants.MixSeconds, last = recipe.id, batches = batches }
+	Gestures.play(_player, "Stir")
 	if batches > 1 then
 		return true, ("The spoon starts stirring %d batches of %s batter..."):format(batches, recipe.name)
 	end
@@ -138,6 +141,7 @@ function actions.StartBake(_player, data, slot)
 	if data.ovens[key] then
 		return false, "That oven is busy"
 	end
+	Gestures.play(_player, "Pour", recipe.glow)
 	local left = (data.pot.batches or 1) - 1
 	if left > 0 then
 		data.pot.batches = left -- the rest of the batter waits in the pot
@@ -380,6 +384,31 @@ function actions.StockCase(_player, data, caseIndex)
 	return true, ("Set %d treat%s out in the showcase 🧁"):format(placed, if placed == 1 then "" else "s")
 end
 
+-- Sets the treat the player is holding down in the first free spot of a case.
+function actions.PlaceTreat(player, data, caseIndex)
+	if not isWholeNumber(caseIndex, 1, Upgrades.showcaseCount(data.upgrades)) then
+		return false, "Buy that showcase first"
+	end
+	local recipeId, enchanted = Carry.held(player)
+	local recipe = if recipeId then Recipes.ById[recipeId] else nil
+	if not recipe then
+		return false, "Hold a treat first (pick one from your backpack)"
+	end
+	local pile = if enchanted then data.enchanted else data.goods
+	if (pile[recipe.id] or 0) <= 0 then
+		return false, ("You don't have any %s left"):format(recipe.name)
+	end
+	for slot = 1, Upgrades.showcaseSlots(data.upgrades) do
+		local key = caseKey(caseIndex, slot)
+		if not data.showcase[key] then
+			add(pile, recipe.id, -1)
+			data.showcase[key] = { recipeId = recipe.id, enchanted = enchanted or nil }
+			return true, ("%s %s set out in the showcase"):format(recipe.icon, recipe.name)
+		end
+	end
+	return false, "This showcase is full"
+end
+
 -- Takes every treat in a case back to the shop window.
 function actions.ClearCase(_player, data, caseIndex)
 	if not isWholeNumber(caseIndex, 1, Upgrades.showcaseCount(data.upgrades)) then
@@ -620,6 +649,10 @@ end
 
 -- E at a glass showcase: fill it from the shop window.
 quick.Case = function(player: Player, data: Data, caseIndex: any): (boolean, string?)
+	-- Holding a treat: set that one down. Empty-handed: fill the case with a mix.
+	if Carry.held(player) then
+		return actions.PlaceTreat(player, data, caseIndex)
+	end
 	return actions.StockCase(player, data, caseIndex)
 end
 

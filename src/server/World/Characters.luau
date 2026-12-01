@@ -89,10 +89,17 @@ local function body(kit: Kit, look: Look)
 	end
 	blob(kit, "Head", Vector3.new(1.6, 1.55, 1.5), Vector3.new(0, 4.55, 0), skin)
 	for _, x in { -0.3, 0.3 } do
-		blob(kit, "Eye", Vector3.new(0.2, 0.26, 0.1), Vector3.new(x, 4.65, -0.72), INK)
-		blob(kit, "Cheek", Vector3.new(0.3, 0.18, 0.08), Vector3.new(x * 1.6, 4.35, -0.66), Palette.Rose)
+		blob(kit, "Eye", Vector3.new(0.22, 0.3, 0.1), Vector3.new(x, 4.67, -0.72), INK)
+		-- A little white sparkle in each eye makes them look bright and happy.
+		blob(kit, "EyeShine", Vector3.new(0.07, 0.07, 0.04), Vector3.new(x + 0.04, 4.73, -0.77), Palette.Frosting)
+		blob(kit, "Cheek", Vector3.new(0.34, 0.2, 0.08), Vector3.new(x * 1.6, 4.36, -0.66), Palette.Rose)
 	end
-	box(kit, "Smile", Vector3.new(0.35, 0.06, 0.05), Vector3.new(0, 4.25, -0.74), INK)
+	-- A big curved smile: little dots along a U, following the round face.
+	for i = -3, 3 do
+		local t = i / 3
+		blob(kit, "Smile", Vector3.new(0.09, 0.09, 0.06), Vector3.new(t * 0.24, 4.2 + 0.1 * t * t, -0.75 + 0.04 * t * t), INK)
+	end
+	blob(kit, "Tongue", Vector3.new(0.14, 0.07, 0.04), Vector3.new(0, 4.22, -0.75), Palette.RoseDeep)
 	if look.hair then
 		blob(kit, "Hair", Vector3.new(1.7, 0.9, 1.6), Vector3.new(0, 5.15, 0.05), look.hair)
 	end

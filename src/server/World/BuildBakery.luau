@@ -847,16 +847,27 @@ function BuildBakery.buildNeighborhood(template: Model, count: number): { Model 
 	local centre = Vector3.zero
 	local roadRadius = VILLAGE_RADIUS - ROW_OFFSET
 
-	cylinder(neighborhood, "Lawn", 1, (VILLAGE_RADIUS + 90) * 2, Vector3.new(0, -1, 0), Palette.Moss, Enum.Material.Grass)
+	-- Grass all the way out under the forest, and rolling hills beyond it, so the world
+	-- never just stops past the houses.
+	local forestInner, forestOuter = VILLAGE_RADIUS + 62, VILLAGE_RADIUS + 190
+	cylinder(neighborhood, "Lawn", 1, (forestOuter + 60) * 2, Vector3.new(0, -1, 0), Palette.Moss, Enum.Material.Grass)
+	Village.forest(neighborhood, centre, forestInner, forestOuter, 2026)
+	local terrain = Workspace.Terrain
+	for i = 0, 15 do
+		local angle = i / 16 * math.pi * 2 + (i % 3) * 0.1
+		local distance = forestOuter + 70 + (i % 4) * 18
+		local radius = 70 + (i % 5) * 12
+		local at = Vector3.new(math.cos(angle) * distance, -radius * 0.55, math.sin(angle) * distance)
+		terrain:FillBall(at, radius, Enum.Material.Grass)
+	end
 
-	-- The ring road: cobbled segments all the way round.
+	-- The ring road: 3D gravel all the way round.
 	local segments = 32
-	local segmentLength = 2 * math.pi * roadRadius / segments + 1
+	local segmentLength = 2 * math.pi * roadRadius / segments + 0.6
 	for i = 0, segments - 1 do
 		local angle = (i + 0.5) / segments * math.pi * 2
 		local at = Vector3.new(math.cos(angle), 0, math.sin(angle)) * roadRadius
-		local road = part(neighborhood, "RingRoad", Vector3.new(10, 0.2, segmentLength), CFrame.lookAt(at, at + Vector3.new(-math.sin(angle), 0, math.cos(angle))) + Vector3.new(0, -0.45, 0), Palette.Stone, Enum.Material.Cobblestone)
-		road.CanCollide = false
+		Village.gravel(neighborhood, CFrame.lookAt(at, at + Vector3.new(-math.sin(angle), 0, math.cos(angle))), 10, segmentLength, 100 + i)
 	end
 
 	-- Lamps on both sides of the road with bunting between them.
@@ -871,10 +882,15 @@ function BuildBakery.buildNeighborhood(template: Model, count: number): { Model 
 		table.insert(inner, a + Vector3.new(0, 9, 0))
 		table.insert(outer, b + Vector3.new(0, 9, 0))
 	end
+	-- Fairy string lights on the inside of the road, bunting on the outside, and more
+	-- string lights across the road between each pair of lamps.
 	for i = 1, lampCount do
 		local j = i % lampCount + 1
-		Village.bunting(neighborhood, inner[i], inner[j], 2)
+		Village.stringLights(neighborhood, inner[i] - Vector3.new(0, 0.5, 0), inner[j] - Vector3.new(0, 0.5, 0), 2)
 		Village.bunting(neighborhood, outer[i], outer[j], 2)
+		if i % 3 == 0 then
+			Village.stringLights(neighborhood, inner[i], outer[i], 1.2)
+		end
 	end
 
 	-- A path from each cottage's gate in to the market, and between the paths:
@@ -885,15 +901,24 @@ function BuildBakery.buildNeighborhood(template: Model, count: number): { Model 
 		local dir = Vector3.new(math.cos(angle), 0, math.sin(angle))
 		local from, to = dir * (roadRadius - 5), dir * 37
 		local length = (from - to).Magnitude
-		part(neighborhood, "MarketPath", Vector3.new(6, 0.2, length), CFrame.lookAt((from + to) / 2, to) + Vector3.new(0, -0.45, 0), Palette.Stone, Enum.Material.Cobblestone).CanCollide = false
+		Village.gravel(neighborhood, CFrame.lookAt((from + to) / 2, to), 6, length, 200 + i)
+		-- Lanterns along the path, alternating sides.
+		local side = Vector3.new(-dir.Z, 0, dir.X)
+		for step = 1, 3 do
+			local along = from:Lerp(to, step / 4)
+			Village.pathLantern(neighborhood, along + side * (if step % 2 == 0 then 4.5 else -4.5))
+		end
 		Village.signpost(neighborhood, dir * (roadRadius - 10) + Vector3.new(-dir.Z, 0, dir.X) * 5, -dir, "Town Market")
 
 		local between = angle + plotAngle / 2
 		local mid = Vector3.new(math.cos(between), 0, math.sin(between))
-		Village.tree(neighborhood, mid * (roadRadius - 20), 1.1, i % 2 == 0)
+		local rng = Random.new(300 + i)
+		Village.fairyTree(neighborhood, mid * (roadRadius - 20), 1)
 		Village.flowerPatch(neighborhood, mid * (roadRadius - 32), 8, 4, i)
 		Village.bench(neighborhood, CFrame.lookAt(mid * (roadRadius - 13), centre))
-		Village.tree(neighborhood, mid * (roadRadius + 24), 1.2, i % 2 == 1)
+		Village.anyTree(neighborhood, mid * (roadRadius + 24), 1.1, rng)
+		Village.bush(neighborhood, mid * (roadRadius - 26) + Vector3.new(-mid.Z, 0, mid.X) * 6, 1, rng)
+		Village.bush(neighborhood, mid * (roadRadius + 14) + Vector3.new(mid.Z, 0, -mid.X) * 5, 0.9, rng)
 	end
 
 	Village.market(neighborhood, centre, Vector3.new(1, 0, 0))

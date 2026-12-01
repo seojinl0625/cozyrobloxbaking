@@ -17,6 +17,8 @@ local Wishes = require(script.Parent.Services.Wishes)
 local Plots = require(script.Parent.Services.Plots)
 local Customers = require(script.Parent.Services.Customers)
 local DayNight = require(script.Parent.Services.DayNight)
+local Carry = require(script.Parent.Services.Carry)
+local Gestures = require(script.Parent.Services.Gestures)
 local BuildBakery = require(script.Parent.World.BuildBakery)
 
 -- Remotes ------------------------------------------------------------------
@@ -34,6 +36,10 @@ stateEvent.Parent = remotes
 local openPanel = Instance.new("RemoteEvent")
 openPanel.Name = "OpenPanel" -- server -> client: a station was used
 openPanel.Parent = remotes
+
+local gesture = Instance.new("RemoteEvent")
+gesture.Name = "Gesture" -- server -> all clients: play a baking move on an avatar
+gesture.Parent = remotes
 
 local notify = Instance.new("RemoteEvent")
 notify.Name = "Notify" -- server -> client: a short message to show
@@ -94,6 +100,7 @@ PlayerData.onChanged(function(player, data)
 	Wishes.refill(data) -- keeps the wishing well full, including on first load
 	ensureLeaderstats(player).Value = data.coins
 	Plots.refresh(player, data)
+	Carry.sync(player, data)
 	stateEvent:FireClient(player, {
 		data = data,
 		serverTime = os.time(),
@@ -181,4 +188,6 @@ DayNight.onChanged(function(isNight)
 	end
 end)
 DayNight.start()
+Carry.start()
+Gestures.start(gesture)
 PlayerData.start()
