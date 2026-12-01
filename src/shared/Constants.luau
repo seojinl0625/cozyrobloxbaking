@@ -14,6 +14,7 @@ return table.freeze({
 	-- Every player owns one enchanted mixing pot (mix batter here first) and starts
 	-- with one clay oven (bake the batter). More ovens come from Cottage Plans.
 	MixSeconds = 5,
-	KitchensFolderName = "Kitchens",
+	-- One identical cottage per player. Keep Max Players (Game Settings) the same.
+	PlotCount = 6,
 	FairyBulbTag = "FairyBulb",
 })

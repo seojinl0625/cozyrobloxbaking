@@ -19,10 +19,13 @@ folk who live in the wood. See [docs/CONCEPT.md](docs/CONCEPT.md) for the full c
 8. **Cottage Plans**: upgrades (more clay ovens and garden beds, faster baking and growing,
    better Enchanted chance, higher prices).
 
-Players spawn inside the cottage, a log cabin with fairy lights dangling from the rafters.
-Each player gets their own kitchen nook with their name above it: one enchanted mixing pot
-and one clay oven (six nooks along the side walls; set **Max Players to 6** in Game Settings,
-or extra players use their pot and oven from the HUD only).
+The world is a little neighborhood of identical cottages, two rows facing each other across
+a village green with a cobbled lane and lamp posts. Each player gets their own cottage, with
+their name on the sign over the door, and spawns inside it: a log cabin with fairy lights
+dangling from the rafters, their own enchanted mixing pot and clay oven, and every other
+station. Everyone starts with the same glimmer and ingredients. There are 6 cottages
+(`Constants.PlotCount`), so set **Max Players to 6** in Game Settings. You can walk over and
+visit a neighbour, but only the owner can use a cottage's stations.
 
 Each station is a ProximityPrompt in the world, and also a shortcut button at the bottom of
 the screen that opens its tab in the storybook window. Progress saves with DataStores.
@@ -55,8 +58,8 @@ src/
   server/            ServerScriptService.Server
     Main.server.luau Remotes, leaderstats, station prompts
     Services/        PlayerData (DataStore), Bakery (the loop, validates every request), Wishes,
-                     Kitchen (gives each player a nook with their pot and oven)
-    World/           BuildBakery: placeholder cottage + cabin interior, garden, well, lighting
+                     Plots (gives each player a cottage: spawn, sign, pot and oven)
+    World/           BuildBakery: cottage template, neighborhood layout, lighting
                      Equipment: the enchanted mixing pot and clay oven models
                      Build: shared part helpers
   client/            StarterPlayerScripts.Client
@@ -69,10 +72,10 @@ docs/STYLE_GUIDE.md  Colours, materials, lighting and UI rules
 
 ## Replacing the placeholder bakery
 
-`BuildBakery` only runs when Workspace has no model named `Bakery`. Build or import your
-own `Bakery` model and the game uses it instead. Any part with a `BakeryStation`
-attribute (`Pantry`, `Garden`, `Display`, `Wishes`, `Recipes`, `Upgrades`) and a
-ProximityPrompt child becomes a working station. Add parts with a numeric `KitchenNook`
-attribute (1, 2, 3...) where each player's pot and oven should appear: on the floor against
-a wall, front face pointing into the room. Without any, nooks are placed in a ring around
-the spawn.
+Put your own Model named `Bakery` in ServerStorage and it is copied onto every plot instead
+of the built one. Set its origin (WorldPivot) to the middle of the floor with the front door
+facing +Z, and include a SpawnLocation inside. Any part with a `BakeryStation` attribute
+(`Pantry`, `Garden`, `Display`, `Wishes`, `Recipes`, `Upgrades`) and a ProximityPrompt
+child becomes a working station. Add one part with a `KitchenNook` attribute where the
+owner's pot and oven should appear (on the floor against a wall, front face pointing into
+the room), and a TextLabel named `OwnerName` for the door sign.

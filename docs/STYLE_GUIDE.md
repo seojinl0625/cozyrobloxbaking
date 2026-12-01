@@ -122,5 +122,5 @@ magical they feel.
 - To hook a model into gameplay, give one of its parts a `BakeryStation` attribute
   (`Pantry`, `Garden`, `Display`, `Wishes`, `Recipes` or `Upgrades`) and a
   ProximityPrompt. The pot and oven are per player and built in code (`World/Equipment`); a
-  custom Bakery model only needs parts with a numeric `KitchenNook` attribute where they go
+  custom Bakery model only needs one part with a `KitchenNook` attribute where they go
   (on the floor against a wall, front face pointing into the room). Add a ParticleEmitter named `Sparkle` (Rate 0) for the magic puff.

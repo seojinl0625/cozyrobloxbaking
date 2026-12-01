@@ -1,17 +1,17 @@
 --!strict
--- Builds a placeholder storybook cottage out of plain parts so a fresh, empty place
--- is playable the moment Rojo syncs: a thatched cottage at the edge of an enchanted
--- wood, with a garden, a wishing well, giant toadstools and fireflies. Inside it is a
--- warm log cabin with fairy lights dangling from the rafters, and that's where
--- players spawn.
+-- Builds the placeholder storybook neighborhood out of plain parts so a fresh, empty
+-- place is playable the moment Rojo syncs. One cottage is built (thatched outside, a
+-- warm log cabin with fairy lights dangling from the rafters inside, a garden, a
+-- wishing well, toadstools and fireflies) and copied onto every plot, so every
+-- player's bakery looks exactly the same. Each plot is one player's home and spawn.
 --
--- When real models arrive (Studio or Blender), put a Model named "Bakery" in
--- Workspace and this builder will skip itself. Stations are found by the
--- "BakeryStation" attribute, so real models only need that attribute on a part
--- (plus a ProximityPrompt) to hook into the game. A ParticleEmitter named
--- "Sparkle" on that part will puff when something magical happens there.
--- Each player's mixing pot and clay oven appear at a part with a "KitchenNook"
--- attribute (see Services/Kitchen).
+-- To use real models (Studio or Blender), put a Model named "Bakery" in ServerStorage
+-- with its origin (WorldPivot) at the middle of the floor and the front door facing +Z;
+-- it is copied onto every plot instead. Stations are found by the "BakeryStation"
+-- attribute, so real models only need that attribute on a part (plus a
+-- ProximityPrompt). A ParticleEmitter named "Sparkle" on that part puffs when something
+-- magical happens there. The owner's mixing pot and clay oven appear at a part with a
+-- "KitchenNook" attribute, and a TextLabel named "OwnerName" shows the owner's name.
 
 local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
@@ -35,7 +35,7 @@ local ROOF_HEIGHT = 12
 local DOOR_WIDTH = 10
 local DOOR_HEIGHT = 12
 
--- Kitchen nooks along the side walls, one per player (z positions inside the cabin).
+-- Shelf positions along the side walls; the owner's kitchen nook is the middle left one.
 local NOOK_Z = { -12, -1, 10 }
 
 local BuildBakery = {}
@@ -289,7 +289,7 @@ local function fireflies(bakery: Model)
 	e.Speed = NumberRange.new(0.3, 1)
 	e.SpreadAngle = Vector2.new(180, 180)
 	e.RotSpeed = NumberRange.new(-30, 30)
-	e.Rate = 25
+	e.Rate = 12
 	e.Parent = area
 end
 
@@ -465,22 +465,19 @@ local function rafters(bakery: Model, halfW: number, halfD: number): ({ number }
 	return zs, y - diameter / 2
 end
 
--- Invisible markers where each player's mixing pot and clay oven are placed.
--- Each one stands on the floor against a side wall, facing into the room.
+-- The invisible marker where the owner's mixing pot and clay oven are placed: on the
+-- floor against the left wall, facing into the room. Shelves of jars line both walls.
 local function kitchenNooks(bakery: Model, halfW: number)
-	local folder = Instance.new("Folder")
-	folder.Name = "KitchenNooks"
-	folder.Parent = bakery
-	local index = 0
 	for _, side in { -1, 1 } do
 		for _, z in NOOK_Z do
-			index += 1
-			local wallX = side * (halfW - 1.4)
-			local marker = part(folder, "KitchenNook", Vector3.new(1, 0.2, 1), CFrame.lookAt(Vector3.new(wallX, 0.2, z), Vector3.new(0, 0.2, z)), Palette.Oak)
-			marker.Transparency = 1
-			ghost(marker)
-			marker:SetAttribute("KitchenNook", index)
-			-- A shelf of jars above each nook, and a lantern between nooks.
+			if side == -1 and z == NOOK_Z[2] then
+				local wallX = side * (halfW - 1.4)
+				local marker = part(bakery, "KitchenNook", Vector3.new(1, 0.2, 1), CFrame.lookAt(Vector3.new(wallX, 0.2, z), Vector3.new(0, 0.2, z)), Palette.Oak)
+				marker.Transparency = 1
+				ghost(marker)
+				marker:SetAttribute("KitchenNook", 1)
+			end
+			-- A shelf of jars along the wall, and lanterns in between.
 			part(bakery, "NookShelf", Vector3.new(1.4, 0.3, 8), CFrame.new(side * (halfW - 1.9), 9.2, z), Palette.Oak, Enum.Material.Wood)
 			for j = -1, 1 do
 				local jar = part(bakery, "NookJar", Vector3.new(0.8, 1.1, 0.8), CFrame.new(side * (halfW - 1.9), 9.9, z + j * 2.4), if j == 0 then Palette.Rose else Palette.Parchment, Enum.Material.Glass)
@@ -493,18 +490,39 @@ local function kitchenNooks(bakery: Model, halfW: number)
 	end
 end
 
-function BuildBakery.build()
-	if Workspace:FindFirstChild("Bakery") then
-		return
+-- A sign over the front door that shows whose cottage this is (Services/Plots fills it in).
+local function ownerSign(bakery: Model, halfD: number)
+	local board = part(bakery, "OwnerSign", Vector3.new(12, 2.6, 0.4), CFrame.new(0, WALL_HEIGHT + 1.6, halfD + 1.4), Palette.Walnut, Enum.Material.Wood)
+	for _, x in { -4.5, 4.5 } do
+		Build.strand(bakery, "SignChain", Vector3.new(x, WALL_HEIGHT + 2.9, halfD + 1.4), Vector3.new(x, WALL_HEIGHT + 4.2, halfD + 1.4), 0.15, Palette.Gilt, Enum.Material.Metal)
 	end
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Back
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 30
+	gui.LightInfluence = 0.3
+	gui.Parent = board
+	local label = Instance.new("TextLabel")
+	label.Name = "OwnerName"
+	label.BackgroundTransparency = 1
+	label.Size = UDim2.fromScale(1, 1)
+	label.Font = Enum.Font.Fondamento
+	label.TextScaled = true
+	label.TextColor3 = Palette.Starlight
+	label.Text = "An empty cottage"
+	label.Parent = gui
+end
 
+-- Builds one complete cottage (outside, log cabin inside, garden, well, spawn) around
+-- the origin. It isn't parented anywhere: BuildBakery.buildNeighborhood copies it
+-- onto every plot.
+function BuildBakery.buildCottage(): Model
 	local bakery = Instance.new("Model")
 	bakery.Name = "Bakery"
 
 	local halfW, halfD = ROOM_WIDTH / 2, ROOM_DEPTH / 2
 
-	-- Floor and grounds
-	part(bakery, "Lawn", Vector3.new(240, 1, 240), CFrame.new(0, -1, 0), Palette.Moss, Enum.Material.Grass)
+	-- Floor (the lawn is shared by the whole neighborhood)
 	part(bakery, "Floor", Vector3.new(ROOM_WIDTH, 1, ROOM_DEPTH), CFrame.new(0, -0.4, 0), Palette.Oak, Enum.Material.WoodPlanks)
 	-- Stepping-stone path from the door into the wood.
 	for i = 0, 7 do
@@ -524,6 +542,7 @@ function BuildBakery.build()
 	part(bakery, "DoorLintel", Vector3.new(DOOR_WIDTH, lintelHeight, 1), CFrame.new(0, WALL_HEIGHT - lintelHeight / 2, halfD), Palette.Cream, Enum.Material.Plaster)
 	timberFrame(bakery, halfW, halfD)
 	buildRoof(bakery, halfD)
+	ownerSign(bakery, halfD)
 
 	logWalls(bakery, halfW, halfD)
 	local rafterZ, rafterBottom = rafters(bakery, halfW, halfD)
@@ -618,7 +637,66 @@ function BuildBakery.build()
 	spawn.Duration = 0
 	spawn.Parent = bakery
 
-	bakery.Parent = Workspace
+	bakery.WorldPivot = CFrame.new() -- plots are placed relative to the cottage's origin
+	return bakery
+end
+
+-- Plot origins: two rows of cottages facing each other across a village green, front
+-- doors towards the middle. Matches Constants.PlotCount (keep Max Players the same).
+local PLOT_SPACING = 120
+local ROW_OFFSET = 75
+
+local function plotCFrames(count: number): { CFrame }
+	local perRow = math.ceil(count / 2)
+	local result = {}
+	for i = 1, count do
+		local row = (i - 1) % 2 -- alternate rows so neighbours are across the green
+		local column = (i - 1) // 2
+		local x = (column - (perRow - 1) / 2) * PLOT_SPACING
+		if row == 0 then
+			table.insert(result, CFrame.new(x, 0, -ROW_OFFSET)) -- door faces +Z
+		else
+			table.insert(result, CFrame.new(x, 0, ROW_OFFSET) * CFrame.Angles(0, math.pi, 0))
+		end
+	end
+	return result
+end
+
+-- Copies the cottage onto every plot and lays the lawn, the village green and lamps.
+-- Returns the plot models in order (Plot1, Plot2...).
+function BuildBakery.buildNeighborhood(template: Model, count: number): { Model }
+	local neighborhood = Instance.new("Folder")
+	neighborhood.Name = "Neighborhood"
+
+	local perRow = math.ceil(count / 2)
+	local width = perRow * PLOT_SPACING + 120
+	local depth = ROW_OFFSET * 2 + 200
+	part(neighborhood, "Lawn", Vector3.new(width, 1, depth), CFrame.new(0, -1, 0), Palette.Moss, Enum.Material.Grass)
+
+	-- A cobbled lane down the middle of the green, with lamp posts.
+	part(neighborhood, "Lane", Vector3.new(width - 60, 0.2, 10), CFrame.new(0, -0.45, 0), Palette.Stone, Enum.Material.Cobblestone).CanCollide = false
+	local x = -(width - 80) / 2
+	while x <= (width - 80) / 2 do
+		for _, z in { -7, 7 } do
+			cylinder(neighborhood, "LampPost", 9, 0.5, Vector3.new(x, 4.5, z), Palette.Walnut, Enum.Material.Wood)
+			local lamp = part(neighborhood, "Lamp", Vector3.new(1.2, 1.4, 1.2), CFrame.new(x, 9.6, z), Palette.Bulb, Enum.Material.Neon)
+			lamp.Transparency = 0.1
+			light(lamp, Palette.Bulb, 18, 1)
+		end
+		x += 40
+	end
+
+	local plots = {}
+	for i, cframe in plotCFrames(count) do
+		local plot = template:Clone()
+		plot.Name = ("Plot%d"):format(i)
+		plot:SetAttribute("Plot", i)
+		plot:PivotTo(cframe)
+		plot.Parent = neighborhood
+		table.insert(plots, plot)
+	end
+	neighborhood.Parent = Workspace
+	return plots
 end
 
 -- Lavender twilight outside, warm lamplight inside.

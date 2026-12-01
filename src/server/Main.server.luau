@@ -1,9 +1,11 @@
 --!strict
 -- Server entry point. Wires remotes, player data, the bakery loop, world stations and
--- each player's kitchen (enchanted mixing pot + clay oven).
+-- the neighborhood of identical cottages (one per player, each with its own spawn,
+-- enchanted mixing pot and clay oven).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -12,7 +14,7 @@ local Constants = require(Shared:WaitForChild("Constants"))
 local PlayerData = require(script.Parent.Services.PlayerData)
 local Bakery = require(script.Parent.Services.Bakery)
 local Wishes = require(script.Parent.Services.Wishes)
-local Kitchen = require(script.Parent.Services.Kitchen)
+local Plots = require(script.Parent.Services.Plots)
 local BuildBakery = require(script.Parent.World.BuildBakery)
 
 -- Remotes ------------------------------------------------------------------
@@ -88,7 +90,7 @@ end
 PlayerData.onChanged(function(player, data)
 	Wishes.refill(data) -- keeps the wishing well full, including on first load
 	ensureLeaderstats(player).Value = data.coins
-	Kitchen.refresh(player, data)
+	Plots.refresh(player, data)
 	stateEvent:FireClient(player, {
 		data = data,
 		serverTime = os.time(),
@@ -98,7 +100,15 @@ end)
 Players.PlayerRemoving:Connect(Bakery.forget)
 
 -- World --------------------------------------------------------------------
-BuildBakery.build()
+-- One cottage template, copied onto every plot in the neighborhood. A hand-made
+-- "Bakery" model in ServerStorage (or Workspace) is used as the template if present.
+local template = ServerStorage:FindFirstChild("Bakery") or Workspace:FindFirstChild("Bakery")
+if template and template:IsA("Model") then
+	template.Parent = ServerStorage
+else
+	template = BuildBakery.buildCottage()
+end
+local plotModels = BuildBakery.buildNeighborhood(template :: Model, Constants.PlotCount)
 BuildBakery.applyLighting()
 
 local function hookPrompt(prompt: Instance)
@@ -113,7 +123,7 @@ local function hookPrompt(prompt: Instance)
 	(prompt :: ProximityPrompt).Triggered:Connect(function(player)
 		local owner = holder:GetAttribute("Owner")
 		if owner ~= nil and owner ~= player.UserId then
-			notify:FireClient(player, "That's someone else's kitchen. Yours has your name above it!")
+			notify:FireClient(player, "This isn't your cottage. Yours has your name over the door!")
 			return
 		end
 		openPanel:FireClient(player, stationId)
@@ -125,5 +135,5 @@ for _, descendant in Workspace:GetDescendants() do
 end
 Workspace.DescendantAdded:Connect(hookPrompt)
 
-Kitchen.start()
+Plots.start(plotModels)
 PlayerData.start()

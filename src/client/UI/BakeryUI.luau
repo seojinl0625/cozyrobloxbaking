@@ -904,7 +904,7 @@ local function welcome()
 	showPopup(
 		"🏡",
 		"Welcome to " .. Constants.GameName,
-		"This little cabin is your bakery. Your kitchen nook has your name over it: an enchanted mixing pot and a clay oven, all yours. Mix batter in the pot, bake it in the oven, then sell it or grant a wish.",
+		"This cottage is your very own bakery, with your name over the door. Inside are your enchanted mixing pot and clay oven. Mix batter in the pot, bake it in the oven, then sell it or grant a wish.",
 		{
 			{ text = "Open my pot", primary = true, onClick = function()
 				BakeryUI.open("Pot")

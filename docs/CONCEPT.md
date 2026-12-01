@@ -28,16 +28,19 @@ Queen's Blessing). Enchanted treats sell for 3x and glow in the shop window.
 Garden + peddler → Enchanted mixing pot → Clay oven → (sometimes Enchanted!) → Wishing well
 or Shop window → Spellbook and Cottage plans.
 
-Players spawn on the welcome rug inside the cottage, which is a warm log cabin with fairy
-lights dangling from the rafters. Every player gets their own kitchen nook with their name
-over it: **one enchanted mixing pot and one clay oven**. Only they can use it. Mixing takes a
+The world is a neighborhood of identical cottages, one per player (6, matching Max Players),
+in two rows facing each other across a village green. Each player spawns on the welcome rug
+inside their own cottage, which is a warm log cabin with fairy lights dangling from the
+rafters, and starts with exactly the same things as everyone else: the same glimmer and
+ingredients, **one enchanted mixing pot and one clay oven**. Their name hangs over the door
+and only they can use the stations inside; neighbours can visit. Mixing takes a
 few seconds (the spoon stirs by itself); then the batter is poured into a free clay oven.
 
 | Station | In the world | What it does |
 |---|---|---|
 | Peddler's Cart 🧺 | Pantry cabinets, back-left | Buy everyday basics |
 | Enchanted Garden 🌱 | Raised beds outside, right | Plant seeds, harvest magic crops |
-| Mixing Pot 🥣 | Your kitchen nook (side walls) | Mix ingredients into batter |
+| Mixing Pot 🥣 | Your kitchen nook (left wall) | Mix ingredients into batter |
 | Clay Ovens 🔥 | Your kitchen nook, beside the pot | Bake the batter, collect treats |
 | Shop Window 🧁 | Counter with glass cloches | Sell everything |
 | Wishing Well 💌 | Stone well outside, front left | Grant or decline wish letters |

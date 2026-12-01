@@ -1,8 +1,8 @@
 --!strict
 -- Client-side touches on the world:
 --  * a gentle twinkle on some of the cabin's fairy lights
---  * hides the "Mix batter" / "Bake" prompts on other players' kitchens, so you only
---    see your own (the server checks ownership too)
+--  * hides station prompts in other players' cottages, so you only see your own
+--    (the server checks ownership too)
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -27,15 +27,23 @@ local function twinkle(bulb: Instance)
 	end)
 end
 
+-- Prompts on stations someone else owns (or an empty cottage) are hidden; they come
+-- back if the owner changes.
 local function gatePrompt(prompt: Instance)
 	if not prompt:IsA("ProximityPrompt") then
 		return
 	end
 	local holder = prompt.Parent
-	local owner = if holder then holder:GetAttribute("Owner") else nil
-	if owner ~= nil and owner ~= Players.LocalPlayer.UserId then
-		(prompt :: ProximityPrompt).Enabled = false
+	if not holder or holder:GetAttribute("BakeryStation") == nil then
+		return
 	end
+	local proximityPrompt = prompt :: ProximityPrompt
+	local function update()
+		local owner = holder:GetAttribute("Owner")
+		proximityPrompt.Enabled = owner == nil or owner == Players.LocalPlayer.UserId
+	end
+	update()
+	holder:GetAttributeChangedSignal("Owner"):Connect(update)
 end
 
 function World.start()
@@ -44,15 +52,10 @@ function World.start()
 	end
 	CollectionService:GetInstanceAddedSignal(Constants.FairyBulbTag):Connect(twinkle)
 
-	local function watchKitchens(folder: Instance)
-		for _, descendant in folder:GetDescendants() do
-			gatePrompt(descendant)
-		end
-		folder.DescendantAdded:Connect(gatePrompt)
+	for _, descendant in Workspace:GetDescendants() do
+		gatePrompt(descendant)
 	end
-	task.spawn(function()
-		watchKitchens(Workspace:WaitForChild(Constants.KitchensFolderName))
-	end)
+	Workspace.DescendantAdded:Connect(gatePrompt)
 end
 
 return World
