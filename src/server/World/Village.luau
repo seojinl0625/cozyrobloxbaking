@@ -9,6 +9,7 @@ local Palette = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("C
 
 local Build = require(script.Parent:WaitForChild("Build"))
 local TreatModels = require(script.Parent:WaitForChild("TreatModels"))
+local PeddlerCart = require(script.Parent:WaitForChild("PeddlerCart"))
 
 local part, ball, cylinder, light, ghost = Build.part, Build.ball, Build.cylinder, Build.light, Build.ghost
 
@@ -496,6 +497,14 @@ function Village.market(parent: Instance, centre: Vector3, entrance: Vector3)
 			Village.tree(folder, centre + Vector3.new(math.cos(angle) * (radius + 9), 0, math.sin(angle) * (radius + 9)), 1 + (i % 3) * 0.15, i % 3 == 0)
 		end
 	end
+
+	-- The Peddler's Cart: the one place in town to buy ingredients, so everyone comes
+	-- here. Just inside the arch, to the right of the path, display side to the well.
+	-- Its handles point away from the path, toward the nearest stall.
+	local cartAngle = entranceAngle - math.rad(24)
+	local cartAt = centre + Vector3.new(math.cos(cartAngle) * 22, 0, math.sin(cartAngle) * 22)
+	local outward = Vector3.new(cartAt.X - centre.X, 0, cartAt.Z - centre.Z).Unit
+	PeddlerCart.build(folder, CFrame.lookAt(cartAt, cartAt + outward))
 
 	-- An arch over the way in, with the market's name.
 	local gate = centre + entrance.Unit * (radius + 2)

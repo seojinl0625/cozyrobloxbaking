@@ -7,7 +7,8 @@ folk who live in the wood. See [docs/CONCEPT.md](docs/CONCEPT.md) for the full c
 
 ## Core loop
 
-1. **Peddler's Cart**: a wooden market cart in the cottage with every basic ingredient on it
+1. **Peddler's Cart**: one wooden cart for the whole server, just inside the Town Market arch,
+   with every basic ingredient on it
    as a real object (a flour sack, rice flour, butter on a board, a basket of eggs, milk
    bottles, a jar of sugar cubes, a honey pot). Walk up to one and press **E** to buy one.
 2. **Enchanted Garden**: plant seeds for strawberries, red beans, cocoa, pistachios and matcha.
@@ -104,7 +105,7 @@ Walk up to them and press **E**; their window closes again when you walk away (a
 refuses pot, oven and garden actions from across the map). Shop helpers still work on their own.
 
 **Tutorial:** new bakers get five short steps in a small card at the top (mix, bake, collect,
-stock a showcase, buy at the cart) with a bouncing 👇 over where to go. Skip ends it; it only
+stock a showcase, buy at the market cart) with a bouncing 👇 over where to go. Skip ends it; it only
 shows once.
 
 **One key, E:** at the mixing pot and clay oven, **E** does the next step (pour the batter,

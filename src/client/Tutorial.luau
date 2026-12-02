@@ -20,6 +20,7 @@ type Step = {
 	text: string,
 	target: string, -- BakeryStation kind to point at
 	ingredient: string?, -- for the cart: which item to point at
+	shared: boolean?, -- the station belongs to the whole town (the market cart), not your plot
 	done: (data: Data, start: Data) -> boolean,
 }
 
@@ -61,9 +62,10 @@ local STEPS: { Step } = {
 		end,
 	},
 	{
-		text = "Running low? Press E at an item on the Peddler's Cart to buy more.",
+		text = "Running low? Follow the lane to the Town Market and press E at an item on the Peddler's Cart.",
 		target = "CartItem",
 		ingredient = "Flour",
+		shared = true,
 		done = function(data, start)
 			return pantryCount(data) > pantryCount(start)
 		end,
@@ -81,14 +83,14 @@ local start: Data = nil
 local finished = false
 local latest: Data = nil
 
--- One of my own stations of this kind (the closest, if there are several).
+-- One of my own stations of this kind, or a town one for shared steps (the closest).
 local function findTarget(step: Step): BasePart?
 	local me = Players.LocalPlayer
 	local character = me.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	local best, bestDistance = nil, math.huge
 	for _, d in Workspace:GetDescendants() do
-		if d:IsA("BasePart") and d:GetAttribute("BakeryStation") == step.target and d:GetAttribute("Owner") == me.UserId then
+		if d:IsA("BasePart") and d:GetAttribute("BakeryStation") == step.target and (step.shared or d:GetAttribute("Owner") == me.UserId) then
 			if not step.ingredient or d:GetAttribute("IngredientId") == step.ingredient then
 				local distance = if root and root:IsA("BasePart") then (d.Position - root.Position).Magnitude else 0
 				if distance < bestDistance then
