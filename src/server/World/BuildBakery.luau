@@ -28,7 +28,6 @@ local TreatModels = require(script.Parent:WaitForChild("TreatModels"))
 local Village = require(script.Parent:WaitForChild("Village"))
 local Rooms = require(script.Parent:WaitForChild("Rooms"))
 local Showcase = require(script.Parent:WaitForChild("Showcase"))
-local PeddlerCart = require(script.Parent:WaitForChild("PeddlerCart"))
 
 local part, ball, cylinder, light = Build.part, Build.ball, Build.cylinder, Build.light
 local sparkleEmitter, station, ghost = Build.sparkleEmitter, Build.station, Build.ghost
@@ -741,9 +740,7 @@ function BuildBakery.buildCottage(): Model
 	cylinder(bakery, "WelcomeRugBorder", 0.08, 10, Vector3.new(0, 0.1, 15), Palette.Sage, Enum.Material.Fabric).CanCollide = false
 	part(bakery, "Rug", Vector3.new(16, 0.1, 6), CFrame.new(0, 0.12, -10), Palette.Rose, Enum.Material.Fabric).CanCollide = false
 
-	-- The Peddler's Cart (back-left): a wooden market cart with every basic ingredient
-	-- on it as a real object. Press E at an item to buy one, F to buy five.
-	PeddlerCart.build(bakery, CFrame.new(-19, 0, -halfD + 5))
+	-- (The Peddler's Cart lives at the Town Market now, shared by everyone: Village.market.)
 
 	-- Recipe spellbook on a lectern (back-right), glowing pages.
 	local lectern = part(bakery, "Lectern", Vector3.new(2, 4, 2), CFrame.new(13, 2, -halfD + 6), Palette.Walnut, Enum.Material.Wood)

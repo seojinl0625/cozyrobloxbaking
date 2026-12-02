@@ -1,5 +1,6 @@
 --!strict
--- The Peddler's Cart: a whimsical wooden market cart inside the cottage, with spoked
+-- The Peddler's Cart: a whimsical wooden market cart at the Town Market
+-- (one for the whole server, so everyone walks there to shop), with spoked
 -- wheels, a striped canopy with a scalloped fringe, a hanging sign and a lantern.
 -- Every basic ingredient sits on it as a real object (World/IngredientModels) with a
 -- little price card. Walk up to an item and press E to buy one (Main routes the
@@ -9,7 +10,7 @@
 -- players from climbing in among the goods and getting stuck.
 --
 -- PeddlerCart.build(parent, at): `at` is the middle of the cart on the floor, with
--- the display side facing +Z of `at` (into the room).
+-- the display side facing +Z of `at`.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
