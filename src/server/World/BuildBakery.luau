@@ -483,12 +483,16 @@ local function cutWall(bakery: Model, name: string, frame: CFrame, halfLength: n
 		end
 		if o.glass then
 			local mid = frame * CFrame.new((o.z0 + o.z1) / 2, (o.y0 + o.y1) / 2, 0)
-			local pane = part(bakery, "WindowGlass", Vector3.new(o.z1 - o.z0 - 0.2, height - 0.6, 0.15), mid, Palette.Moonglow, Enum.Material.Glass)
-			pane.Transparency = 0.55
-			-- A little cross of glazing bars on both sides of the glass.
-			for _, side in { -0.15, 0.15 } do
-				ghost(part(bakery, "GlazingBar", Vector3.new(0.2, height - 0.6, 0.12), mid * CFrame.new(0, 0, side), Palette.Frosting, Enum.Material.Wood))
-				ghost(part(bakery, "GlazingBar", Vector3.new(o.z1 - o.z0 - 0.2, 0.2, 0.14), mid * CFrame.new(0, 0, side), Palette.Frosting, Enum.Material.Wood))
+			-- The glass runs a little way into the frame and wall on every side, so there's
+			-- never a gap or a ragged edge where it meets the frame.
+			local glassW, glassH = o.z1 - o.z0 + 0.6, height + 0.6
+			local pane = part(bakery, "WindowGlass", Vector3.new(glassW, glassH, 0.12), mid, Palette.Moonglow, Enum.Material.Glass)
+			pane.Transparency = 0.6
+			pane.CastShadow = false
+			-- A little cross of glazing bars on both sides of the glass, also tucked into the frame.
+			for _, side in { -0.14, 0.14 } do
+				ghost(part(bakery, "GlazingBar", Vector3.new(0.2, glassH, 0.1), mid * CFrame.new(0, 0, side), Palette.Frosting, Enum.Material.Wood))
+				ghost(part(bakery, "GlazingBar", Vector3.new(glassW, 0.2, 0.12), mid * CFrame.new(0, 0, side), Palette.Frosting, Enum.Material.Wood))
 			end
 		end
 	end

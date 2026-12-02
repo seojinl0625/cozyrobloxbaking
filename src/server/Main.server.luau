@@ -137,10 +137,10 @@ local function hookPrompt(prompt: Instance)
 			notify:FireClient(player, "This isn't your cottage. Yours has your name over the door!")
 			return
 		end
-		-- At the peddler's cart: E buys one of that item, F buys five.
+		-- At the peddler's cart: E buys one of that item.
 		if stationId == "CartItem" then
 			local ingredientId = holder:GetAttribute("IngredientId")
-			local amount = if prompt.Name == "MenuPrompt" then 5 else 1
+			local amount = 1
 			local ok, message = Bakery.handle(player, "BuyIngredient", ingredientId, amount)
 			local puff = holder:FindFirstChild("Sparkle")
 			if ok and puff and puff:IsA("ParticleEmitter") then

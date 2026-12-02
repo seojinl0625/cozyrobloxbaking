@@ -119,7 +119,8 @@ function Rooms.bayWindow(parent: Instance)
 	glassPane(parent, a, b, 2.5, 11)
 	glassPane(parent, b, c, 2.5, 11)
 	glassPane(parent, c, d, 2.5, 11)
-	for _, corner in { b, c } do
+	-- A post at every corner, the two against the wall too, so each pane sits in a frame.
+	for _, corner in { a + Vector3.new(0.2, 0, 0.3), b, c, d + Vector3.new(0.2, 0, -0.3) } do
 		part(parent, "BayMullion", Vector3.new(0.35, 8.5, 0.35), CFrame.new(corner.X, 6.75, corner.Z), FRAME, Enum.Material.Wood)
 	end
 	part(parent, "BayRoof", Vector3.new(4.4, 0.6, z1 - z0 + 0.8), CFrame.new(32.3, 11.35, mid), Palette.Walnut, Enum.Material.Wood)

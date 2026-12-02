@@ -2,8 +2,11 @@
 -- The Peddler's Cart: a whimsical wooden market cart inside the cottage, with spoked
 -- wheels, a striped canopy with a scalloped fringe, a hanging sign and a lantern.
 -- Every basic ingredient sits on it as a real object (World/IngredientModels) with a
--- little price card. Walk up to an item and press E to buy one, or F to buy five
--- (Main routes the "CartItem" station). Only the nearest item shows its prompt.
+-- little price card. Walk up to an item and press E to buy one (Main routes the
+-- "CartItem" station). Only the nearest item shows its prompt.
+--
+-- None of the cart's own parts collide; one invisible box around the whole cart keeps
+-- players from climbing in among the goods and getting stuck.
 --
 -- PeddlerCart.build(parent, at): `at` is the middle of the cart on the floor, with
 -- the display side facing +Z of `at` (into the room).
@@ -156,11 +159,22 @@ function PeddlerCart.build(parent: Instance, at: CFrame): Model
 			hitbox:SetAttribute("IngredientId", spot.id)
 			local prompt = Build.station(hitbox, "CartItem", ("Buy %s %s"):format(ingredient.icon, ingredient.name), Palette.Butter, ("%d %s each"):format(ingredient.price or 0, Constants.CurrencyIcon))
 			prompt.MaxActivationDistance = 7
-			prompt.Exclusivity = Enum.ProximityPromptExclusivity.OnePerButton
-			local five = Build.quickKeys(prompt, "Buy 5")
-			five.Exclusivity = Enum.ProximityPromptExclusivity.OnePerButton
+			prompt.Exclusivity = Enum.ProximityPromptExclusivity.OneGlobally
+			prompt.RequiresLineOfSight = false
 		end
 	end
+
+	-- Nothing on the cart collides; a single smooth invisible box does instead.
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.CanCollide = false
+		end
+	end
+	local blocker = Build.part(model, "CartBlocker", Vector3.new(11.6, roofY + 0.4, 5.6), at * CFrame.new(0, (roofY + 0.4) / 2, 0), Palette.Oak)
+	blocker.Transparency = 1
+	blocker.CanCollide = true
+	blocker.CanQuery = false
+	blocker.CanTouch = false
 	return model
 end
 
