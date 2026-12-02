@@ -525,6 +525,35 @@ function Plots.refresh(player: Player, data: Data)
 	end
 end
 
+-- Is the player standing within `range` studs of one of their own stations of these
+-- kinds? (The pot and oven live in their kit; the rest are in the cottage.) Used so
+-- the pot, oven and garden can only be worked in person.
+function Plots.nearStation(player: Player, kinds: { [string]: boolean }, range: number): boolean
+	local plot = plotOf[player]
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not plot or not root or not root:IsA("BasePart") then
+		return false
+	end
+	local here = (root :: BasePart).Position
+	local parts: { BasePart } = table.clone(plot.stations)
+	if plot.kit then
+		for _, prompt in { plot.kit.potPrompt, plot.kit.ovenPrompt } do
+			local holder = prompt.Parent
+			if holder and holder:IsA("BasePart") then
+				table.insert(parts, holder)
+			end
+		end
+	end
+	for _, station in parts do
+		local kind = station:GetAttribute("BakeryStation")
+		if type(kind) == "string" and kinds[kind] and (station.Position - here).Magnitude <= range then
+			return true
+		end
+	end
+	return false
+end
+
 -- Every claimed plot's model, by owner (used by Services/Customers).
 function Plots.owners(): { [Player]: Model }
 	local result = {}

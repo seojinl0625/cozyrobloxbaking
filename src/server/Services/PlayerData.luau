@@ -55,6 +55,7 @@ export type Data = {
 	owned: { [string]: boolean }, -- furniture, rooms (Config/Shop) and decorations (Config/Decor)
 	decor: { string }, -- decorations set out in the cottage, in spot order
 	workers: { [string]: boolean }, -- shop workers hired (Config/Workers)
+	tutorialDone: boolean, -- the first-time tutorial has been finished or skipped
 	showcase: { [string]: ShowcaseItem }, -- treats in the glass showcases, keyed "case:slot"
 	market: { cycle: number, bought: { [string]: number } }, -- purchases this restock
 	ovens: { [string]: Oven }, -- clay ovens, keyed by slot number as a string ("1", "2"...)
@@ -92,6 +93,7 @@ local function defaultData(): Data
 		owned = {},
 		decor = {},
 		workers = {},
+		tutorialDone = false,
 		showcase = {},
 		market = { cycle = 0, bought = {} },
 		ovens = {},

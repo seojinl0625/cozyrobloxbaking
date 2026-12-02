@@ -8,6 +8,7 @@ local BakeryUI = require(script.Parent:WaitForChild("UI"):WaitForChild("BakeryUI
 local World = require(script.Parent:WaitForChild("World"))
 local Prompts = require(script.Parent:WaitForChild("Prompts"))
 local Gestures = require(script.Parent:WaitForChild("Gestures"))
+local Tutorial = require(script.Parent:WaitForChild("Tutorial"))
 
 local remotes = ReplicatedStorage:WaitForChild(Constants.RemotesFolderName)
 local requestRemote = remotes:WaitForChild("Request") :: RemoteFunction
@@ -44,12 +45,14 @@ local function request(action: string, a: any?, b: any?)
 end
 
 BakeryUI.init(request)
+Tutorial.start(request)
 World.start()
 Prompts.start()
 Gestures.start()
 
 stateEvent.OnClientEvent:Connect(function(snapshot)
 	BakeryUI.setState(snapshot)
+	Tutorial.update(snapshot)
 end)
 
 openPanel.OnClientEvent:Connect(function(panelId: string, stallId: string?)

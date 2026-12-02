@@ -32,10 +32,12 @@ local TreatBar = require(script.Parent.Parent:WaitForChild("TreatBar"))
 
 type Request = (action: string, a: any?, b: any?) -> ()
 
-local PANELS = {
-	{ id = "Garden", title = "Enchanted Garden", icon = "🌱", short = "Garden" },
-	{ id = "Pot", title = "Mixing Pot", icon = "🥣", short = "Mix" },
-	{ id = "Oven", title = "Clay Ovens", icon = "🔥", short = "Bake" },
+local PANELS: { { id: string, title: string, icon: string, short: string, station: boolean? } } = {
+	-- Station panels (station = true) only open when you walk up to that station and
+	-- press E; they aren't in the bottom bar or the sidebar, and close when you walk off.
+	{ id = "Garden", title = "Enchanted Garden", icon = "🌱", short = "Garden", station = true },
+	{ id = "Pot", title = "Mixing Pot", icon = "🥣", short = "Mix", station = true },
+	{ id = "Oven", title = "Clay Ovens", icon = "🔥", short = "Bake", station = true },
 	{ id = "Display", title = "Shop Window", icon = "🍰", short = "Sell" },
 	{ id = "Wishes", title = "Wishing Well", icon = "💌", short = "Wishes" },
 	{ id = "Recipes", title = "Recipe Spellbook", icon = "📖", short = "Recipes" },
@@ -53,6 +55,8 @@ local BakeryUI = {}
 local state: any = nil
 local clockOffset = 0 -- server os.time() minus local os.clock()
 local currentPanel: string? = nil
+local stationAnchor: Vector3? = nil -- where you stood when a station panel opened
+local stationReach = 16
 local request: Request = function() end
 
 local gui: ScreenGui
@@ -437,9 +441,7 @@ function renderers.Oven()
 	potRow(order, firstFreeOven())
 	if not data.pot.recipeId then
 		order += 1
-		Widgets.row(content, order, "🥣", "Mix some batter", "Open your mixing pot", "Open", true, function()
-			BakeryUI.open("Pot")
-		end)
+		Widgets.row(content, order, "🥣", "Mix some batter", "Walk over to your mixing pot and press E", nil, false, nil)
 	end
 	order += 1
 	note(order, ("Each bake has a %d%% chance to come out Enchanted %s"):format(math.floor(Upgrades.enchantChance(data.upgrades) * 100 + 0.5), ENCHANTED))
@@ -957,7 +959,13 @@ local function buildHud()
 	bar.BackgroundTransparency = 1
 	bar.AnchorPoint = Vector2.new(0.5, 1)
 	bar.Position = UDim2.new(0.5, 0, 1, -8) -- right at the bottom (held treats get their own row above, see TreatBar)
-	bar.Size = UDim2.fromOffset(#PANELS * 50, 48)
+	local barCount = 0
+	for _, info in PANELS do
+		if not info.station then
+			barCount += 1
+		end
+	end
+	bar.Size = UDim2.fromOffset(barCount * 50, 48)
 	bar.Parent = gui
 	local layout = Instance.new("UIListLayout")
 	layout.FillDirection = Enum.FillDirection.Horizontal
@@ -966,6 +974,9 @@ local function buildHud()
 	layout.Parent = bar
 
 	for _, info in PANELS do
+		if info.station then
+			continue
+		end
 		local b = Instance.new("TextButton")
 		b.Name = info.id
 		b.Size = UDim2.fromOffset(46, 48)
@@ -1134,6 +1145,9 @@ local function buildWindow()
 	sideList.Parent = sidebar
 
 	for i, info in PANELS do
+		if info.station then
+			continue
+		end
 		local b = Instance.new("TextButton")
 		b.Name = info.id
 		b.LayoutOrder = i
@@ -1305,74 +1319,6 @@ local function pushNotification(_title: string, message: string, icon: string, d
 	end)
 end
 
--- A modal storybook popup with buttons.
-type PopupButton = { text: string, primary: boolean?, onClick: (() -> ())? }
-
-local function showPopup(icon: string, title: string, body: string, buttons: { PopupButton })
-	local shade = Instance.new("TextButton")
-	shade.Name = "Popup"
-	shade.Text = ""
-	shade.AutoButtonColor = false
-	shade.BackgroundColor3 = Palette.NightInk
-	shade.BackgroundTransparency = 0.45
-	shade.Size = UDim2.fromScale(1, 1)
-	shade.ZIndex = 20
-	shade.Parent = gui
-
-	local card = Instance.new("Frame")
-	card.AnchorPoint = Vector2.new(0.5, 0.5)
-	card.Position = UDim2.fromScale(0.5, 0.5)
-	card.Size = UDim2.new(0.86, 0, 0, 300)
-	card.BackgroundColor3 = Palette.Parchment
-	card.ZIndex = 21
-	Widgets.corner(card, 18)
-	Widgets.stroke(card, Palette.Gilt, 3)
-	card.Parent = shade
-	local limit = Instance.new("UISizeConstraint")
-	limit.MaxSize = Vector2.new(440, 300)
-	limit.Parent = card
-	local scale = Instance.new("UIScale")
-	scale.Scale = 0.85
-	scale.Parent = card
-
-	Widgets.label(card, icon, 40, { Font = Enum.Font.SourceSans, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 14), Size = UDim2.new(1, 0, 0, 44), ZIndex = 22 })
-	Widgets.label(card, title, 28, { Font = Widgets.TitleFont, TextColor3 = Palette.Twilight, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 60), Size = UDim2.new(1, 0, 0, 32), ZIndex = 22 })
-	Widgets.label(card, body, 15, { TextXAlignment = Enum.TextXAlignment.Center, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromOffset(20, 98), Size = UDim2.new(1, -40, 0, 130), ZIndex = 22 })
-
-	local row = Instance.new("Frame")
-	row.BackgroundTransparency = 1
-	row.AnchorPoint = Vector2.new(0.5, 1)
-	row.Position = UDim2.new(0.5, 0, 1, -16)
-	row.Size = UDim2.new(1, -32, 0, 40)
-	row.ZIndex = 22
-	row.Parent = card
-	local layout = Instance.new("UIListLayout")
-	layout.FillDirection = Enum.FillDirection.Horizontal
-	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-	layout.Padding = UDim.new(0, 10)
-	layout.Parent = row
-
-	local function dismiss()
-		shade:Destroy()
-	end
-	for _, info in buttons do
-		local b = Widgets.button(row, info.text, true, function()
-			dismiss()
-			if info.onClick then
-				info.onClick()
-			end
-		end)
-		b.Size = UDim2.fromOffset(150, 40)
-		b.ZIndex = 23
-		if not info.primary then
-			b.BackgroundColor3 = Palette.Butter
-			b.TextColor3 = Palette.Ink
-			Widgets.stroke(b, Palette.Gilt, 2)
-		end
-	end
-	TweenService:Create(scale, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
-end
-
 -- Public -----------------------------------------------------------------------
 
 local welcomed = false
@@ -1385,17 +1331,7 @@ local function welcome()
 		BakeryUI.notify("Welcome home", "Your pot and clay oven kept warm while you were away.", "🏡")
 		return
 	end
-	showPopup(
-		"🏡",
-		"Welcome to " .. Constants.GameName,
-		"This cottage is your very own bakery, with your name over the door. Inside are your enchanted mixing pot and clay oven. Mix batter in the pot, bake it in the oven, then sell it or grant a wish. Fairy-tale visitors will stop by your counter to buy treats, and you can spend glimmer on furniture and new rooms.",
-		{
-			{ text = "Open my pot", primary = true, onClick = function()
-				BakeryUI.open("Pot")
-			end },
-			{ text = "Look around" },
-		}
-	)
+	-- New bakers get the short tutorial instead (client/Tutorial).
 end
 
 function BakeryUI.init(sendRequest: Request)
@@ -1444,6 +1380,18 @@ function BakeryUI.open(panelId: string)
 	local wasOpen = panel.Visible
 	local changed = currentPanel ~= panelId
 	currentPanel = panelId
+	stationAnchor = nil
+	for _, info in PANELS do
+		if info.id == panelId and info.station then
+			-- Remember where you stood: walking away from the station closes it.
+			local character = Players.LocalPlayer.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart")
+			if root and root:IsA("BasePart") then
+				stationAnchor = root.Position
+				stationReach = if panelId == "Garden" then 30 else 16
+			end
+		end
+	end
 	for _, info in PANELS do
 		if info.id == panelId then
 			panelTitle.Text = ("%s  %s"):format(info.icon, info.title)
@@ -1469,8 +1417,24 @@ end
 
 function BakeryUI.close()
 	currentPanel = nil
+	stationAnchor = nil
 	panel.Visible = false
 end
+
+-- Closes a station panel once you've walked away from that station.
+task.spawn(function()
+	while true do
+		task.wait(0.5)
+		local anchor = stationAnchor
+		if anchor and panel and panel.Visible then
+			local character = Players.LocalPlayer.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart")
+			if root and root:IsA("BasePart") and (root.Position - anchor).Magnitude > stationReach then
+				BakeryUI.close()
+			end
+		end
+	end
+end)
 
 
 function BakeryUI.notify(title: string, message: string, icon: string?, duration: number?)

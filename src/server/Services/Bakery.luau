@@ -32,6 +32,24 @@ local Showcase = require(script.Parent.Parent:WaitForChild("World"):WaitForChild
 local Carry = require(script.Parent:WaitForChild("Carry"))
 local Gestures = require(script.Parent:WaitForChild("Gestures"))
 local Workers = require(Config:WaitForChild("Workers"))
+local Plots = require(script.Parent:WaitForChild("Plots"))
+
+-- Actions you can only do standing at the station (the panels for these open from
+-- the station's prompt). Shop workers skip this (Bakery.run).
+local AT_POT = { Pot = true }
+local AT_OVEN = { Oven = true, Pot = true }
+local AT_GARDEN = { Garden = true, Bed = true }
+local NEEDS_STATION: { [string]: { kinds: { [string]: boolean }, range: number, where: string } } = {
+	ChoosePotRecipe = { kinds = AT_POT, range = 18, where = "your mixing pot" },
+	DropIngredient = { kinds = AT_POT, range = 18, where = "your mixing pot" },
+	TakeFromPot = { kinds = AT_POT, range = 18, where = "your mixing pot" },
+	MixPot = { kinds = AT_POT, range = 18, where = "your mixing pot" },
+	StartBake = { kinds = AT_OVEN, range = 18, where = "your clay oven" },
+	Collect = { kinds = AT_OVEN, range = 18, where = "your clay oven" },
+	CollectAll = { kinds = AT_OVEN, range = 18, where = "your clay oven" },
+	PlantSeed = { kinds = AT_GARDEN, range = 24, where = "your garden" },
+	HarvestAll = { kinds = AT_GARDEN, range = 24, where = "your garden" },
+}
 
 local Bakery = {}
 
@@ -558,6 +576,11 @@ function actions.ClearCase(_player, data, caseIndex)
 	return true, ("Took %d treat%s back to the shop window"):format(taken, if taken == 1 then "" else "s")
 end
 
+function actions.FinishTutorial(_player, data)
+	data.tutorialDone = true
+	return true, nil
+end
+
 -- Shop workers -------------------------------------------------------------------------
 
 function actions.HireWorker(_player, data, workerId)
@@ -882,6 +905,10 @@ function Bakery.handle(player: Player, action: any, a: any, b: any): (boolean, s
 	local handler = if type(action) == "string" then actions[action] else nil
 	if not handler or action == "StartMix" then -- players mix by hand (MixPot)
 		return false, "Unknown action"
+	end
+	local station = NEEDS_STATION[action]
+	if station and not Plots.nearStation(player, station.kinds, station.range) then
+		return false, ("Walk over to %s first"):format(station.where)
 	end
 	local ok, message = handler(player, data, a, b)
 	if ok then
