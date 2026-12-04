@@ -215,11 +215,11 @@ local function buildPlaque(model: Model, at: CFrame, ownerName: string): TextLab
 	local title = Instance.new("TextLabel")
 	title.BackgroundTransparency = 1
 	title.Size = UDim2.new(1, 0, 0, 30)
-	title.Font = Enum.Font.Fondamento
-	title.TextSize = 24
-	title.TextColor3 = Palette.Starlight
-	title.TextStrokeColor3 = Palette.NightInk
-	title.TextStrokeTransparency = 0.4
+	title.FontFace = Font.new("rbxasset://fonts/families/Merriweather.json", Enum.FontWeight.Bold)
+	title.TextSize = 22
+	title.TextColor3 = Palette.SignCream
+	title.TextStrokeColor3 = Palette.MaroonDark
+	title.TextStrokeTransparency = 0.1
 	title.Text = ("%s's kitchen"):format(ownerName)
 	title.Parent = billboard
 

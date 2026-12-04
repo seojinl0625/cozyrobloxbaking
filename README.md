@@ -1,4 +1,6 @@
-# Moonflour Hollow (working title)
+# The Fairy Ring Bakery
+
+Store art (thumbnail and three previews) is in [`marketing/`](marketing/); the UI and signs follow its look (see docs/STYLE_GUIDE.md).
 
 A cozy, fairy-tale Roblox baking game. Run a storybook bakery cottage at the edge of an
 enchanted wood: grow magical ingredients, bake glowing treats, and grant the wishes of the
@@ -106,17 +108,23 @@ refuses pot, oven and garden actions from across the map). Shop helpers still wo
 
 **Tutorial:** new bakers get five short steps in a small card at the top (mix, bake, collect,
 stock a showcase, buy at the market cart) with a bouncing 👇 over where to go. Skip ends it; it only
-shows once.
+shows once. The card keeps clear of the HUD (under it on narrow phones), and its instructions
+follow the player's input: "press E" on a keyboard, "press X" on a gamepad, "tap its bubble" on touch.
 
 **One key, E:** at the mixing pot and clay oven, **E** does the next step (pour the batter,
-bake, collect). When the pot is empty, E opens the pot: choose a recipe, drop the ingredients
-in, then mix (a bigger pot mixes extra batches straight from your pantry). At the garden, E harvests
+bake, collect). When the pot is empty, E opens the pot's recipe screen: choose a recipe and
+each ingredient shows as a little 3D picture with how many it needs and how many are in your
+pantry. **Add all** puts in one batch (or **Add 1** at a time, **↩** to take one back), then
+**Mix batter** and, once it's stirred, **Bake batch** (a bigger pot mixes extra batches straight
+from your pantry). The pictures are the ingredient models from World/IngredientModels, published
+to ReplicatedStorage.IngredientPreviews at startup. At the garden, E harvests
 whatever is ripe, or opens the seed list if nothing is. Glass showcases still have F to open the
 shop window. Regular visitors wait about two minutes; about one in five is a ⭐ VIP who only waits
 40 seconds but pays 2.5x (VIPs are the only visitors that send a notification; everyone else pays
 with a little "+N" floating over their head). Notifications are small, at most two at a time,
-and only for problems or real news. Buttons at the top of the screen take you to your Garden, Home or the
-Market, and every button in the bottom bar has a label.
+and only for problems or real news. Travel buttons in the HUD (top left, under the day clock) take you to
+your Garden, Home or the Market, and every button in the bottom bar (the dock) has a label and
+lights up while its menu is open. Menus close with the ✕ button, Backspace or gamepad B.
 
 Each station is a ProximityPrompt in the world, and also a shortcut button at the bottom of
 the screen that opens its tab in the storybook window. Progress saves with DataStores.
@@ -137,7 +145,7 @@ rojo serve             # start the sync server
 4. To test saving in Studio: Game Settings → Security → turn on
    **Enable Studio Access to API Services** (requires the place to be saved to Roblox first).
 
-To build a place file without Studio: `rojo build -o MoonflourHollow.rbxlx`.
+To build a place file without Studio: `rojo build -o FairyRingBakery.rbxlx`.
 
 ## Project layout
 

@@ -173,7 +173,75 @@ function builders.Honey(b)
 	end
 end
 
+-- Garden crops, as they come out of the garden (used for the mixing pot's pictures).
+
+local BOWL = Color3.fromRGB(236, 222, 196)
+
+-- A shallow ceramic bowl with a sage band, for loose things like beans and nuts.
+local function bowl(b: B)
+	cyl(b, "Bowl", 0.45, 1.5, CFrame.new(0, 0.22, 0), BOWL, Enum.Material.SmoothPlastic)
+	cyl(b, "BowlBand", 0.1, 1.54, CFrame.new(0, 0.36, 0), Palette.Sage, Enum.Material.SmoothPlastic)
+end
+
+-- A heap of small rounded pieces in a bowl.
+local function heap(b: B, name: string, size: Vector3, colors: { Color3 }, count: number)
+	for i = 1, count do
+		local a = i * 2.4
+		local r = 0.12 + (i % 4) * 0.13
+		local y = 0.5 + (i // 6) * 0.14
+		ball(b, name, size, CFrame.new(math.cos(a) * r, y, math.sin(a) * r) * CFrame.Angles(a, a * 0.7, 0), colors[(i % #colors) + 1])
+	end
+end
+
+-- A little wicker punnet of strawberries with green caps.
+function builders.Strawberries(b)
+	block(b, "Punnet", Vector3.new(1.4, 0.45, 1.1), CFrame.new(0, 0.22, 0), WICKER, Enum.Material.Fabric)
+	local red = Color3.fromRGB(214, 52, 62)
+	local leaf = Color3.fromRGB(92, 150, 72)
+	local spots = { Vector3.new(-0.4, 0, -0.25), Vector3.new(0, 0, -0.3), Vector3.new(0.4, 0, -0.2), Vector3.new(-0.3, 0, 0.25), Vector3.new(0.15, 0, 0.2), Vector3.new(-0.05, 0.22, -0.02) }
+	for i, p in spots do
+		local at = CFrame.new(p.X, 0.62 + p.Y, p.Z) * CFrame.Angles(math.rad(-15 + i * 6), math.rad(i * 40), 0)
+		ball(b, "Berry", Vector3.new(0.36, 0.44, 0.36), at, red)
+		ball(b, "Cap", Vector3.new(0.3, 0.08, 0.3), at * CFrame.new(0, 0.22, 0), leaf, Enum.Material.Fabric)
+	end
+end
+
+-- A bowl of glossy dark red adzuki beans.
+function builders.RedBeans(b)
+	bowl(b)
+	heap(b, "Bean", Vector3.new(0.2, 0.14, 0.14), { Color3.fromRGB(128, 30, 40), Color3.fromRGB(150, 44, 52), Color3.fromRGB(110, 26, 36) }, 22)
+end
+
+-- A cocoa pod split open, with roasted beans spilling beside it.
+function builders.Cocoa(b)
+	local pod = Color3.fromRGB(196, 120, 52)
+	local inside = Color3.fromRGB(240, 226, 200)
+	ball(b, "PodHalf", Vector3.new(1.5, 0.6, 0.75), CFrame.new(-0.15, 0.3, 0) * CFrame.Angles(0, math.rad(20), 0), pod)
+	ball(b, "PodFlesh", Vector3.new(1.2, 0.2, 0.55), CFrame.new(-0.15, 0.55, 0) * CFrame.Angles(0, math.rad(20), 0), inside)
+	for i = 0, 4 do
+		ball(b, "Bean", Vector3.new(0.26, 0.16, 0.18), CFrame.new(0.45 + (i % 2) * 0.22, 0.09, -0.3 + i * 0.16) * CFrame.Angles(0, i, 0), Color3.fromRGB(92, 52, 34))
+	end
+end
+
+-- A bowl of pistachios, a few cracked open to show the green.
+function builders.Pistachios(b)
+	bowl(b)
+	heap(b, "Shell", Vector3.new(0.24, 0.18, 0.18), { Color3.fromRGB(222, 200, 160), Color3.fromRGB(206, 182, 140) }, 16)
+	heap(b, "Kernel", Vector3.new(0.16, 0.12, 0.12), { Color3.fromRGB(140, 178, 78) }, 6)
+end
+
+-- A tea tin of bright matcha with a bamboo whisk leaning on it.
+function builders.Matcha(b)
+	cyl(b, "Tin", 1, 0.95, CFrame.new(-0.15, 0.5, 0), Color3.fromRGB(70, 104, 76), Enum.Material.Metal)
+	cyl(b, "TinBand", 0.3, 0.98, CFrame.new(-0.15, 0.5, 0), Palette.Starlight, Enum.Material.SmoothPlastic)
+	ball(b, "Powder", Vector3.new(0.85, 0.3, 0.85), CFrame.new(-0.15, 1.02, 0), Color3.fromRGB(132, 176, 76), Enum.Material.Sand)
+	cyl(b, "Whisk", 0.55, 0.42, CFrame.new(0.55, 0.28, 0.1), Color3.fromRGB(226, 206, 150), Enum.Material.Wood)
+	cyl(b, "WhiskHandle", 0.55, 0.18, CFrame.new(0.55, 0.82, 0.1), Color3.fromRGB(206, 182, 124), Enum.Material.Wood)
+end
+
 IngredientModels.Ids = { "Flour", "RiceFlour", "Butter", "Eggs", "Milk", "Sugar", "Honey" }
+
+IngredientModels.PreviewFolderName = "IngredientPreviews"
 
 function IngredientModels.build(id: string, parent: Instance, at: CFrame): Model
 	local model = Instance.new("Model")
@@ -185,6 +253,17 @@ function IngredientModels.build(id: string, parent: Instance, at: CFrame): Model
 	model.WorldPivot = at
 	model.Parent = parent
 	return model
+end
+
+-- One small model of every ingredient (pantry and garden) in ReplicatedStorage, so
+-- the client can show them as 3D pictures in its menus (the mixing pot's recipe screen).
+function IngredientModels.publishPreviews()
+	local folder = Instance.new("Folder")
+	folder.Name = IngredientModels.PreviewFolderName
+	for id in builders do
+		IngredientModels.build(id, folder, CFrame.identity)
+	end
+	folder.Parent = ReplicatedStorage
 end
 
 return IngredientModels

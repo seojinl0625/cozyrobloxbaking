@@ -43,6 +43,7 @@ local NEEDS_STATION: { [string]: { kinds: { [string]: boolean }, range: number, 
 	ChoosePotRecipe = { kinds = AT_POT, range = 18, where = "your mixing pot" },
 	DropIngredient = { kinds = AT_POT, range = 18, where = "your mixing pot" },
 	TakeFromPot = { kinds = AT_POT, range = 18, where = "your mixing pot" },
+	FillPot = { kinds = AT_POT, range = 18, where = "your mixing pot" },
 	MixPot = { kinds = AT_POT, range = 18, where = "your mixing pot" },
 	StartBake = { kinds = AT_OVEN, range = 18, where = "your clay oven" },
 	Collect = { kinds = AT_OVEN, range = 18, where = "your clay oven" },
@@ -198,6 +199,54 @@ function actions.DropIngredient(player, data, ingredientId)
 	data.pot.added = added
 	if not quiet then
 		Gestures.drop(player, ingredient.id)
+	end
+	return true, nil
+end
+
+-- "Add all": drop in everything still missing for one batch, as far as the pantry
+-- allows. Whatever can't be added is named in the reply.
+function actions.FillPot(player, data)
+	local busy = potBusy(data)
+	if busy then
+		return false, busy
+	end
+	local recipe = if data.pot.choice then Recipes.ById[data.pot.choice] else nil
+	if not recipe then
+		return false, "Pick a recipe at the pot first"
+	end
+	local added: { [string]: number } = data.pot.added or {}
+	local moved = 0
+	local first = ""
+	local short = {}
+	for _, ingredient in Ingredients.List do
+		local needed = recipe.ingredients[ingredient.id]
+		if needed then
+			local missing = needed - (added[ingredient.id] or 0)
+			local take = math.min(missing, count(data.ingredients, ingredient.id))
+			if take > 0 then
+				add(data.ingredients, ingredient.id, -take)
+				added[ingredient.id] = (added[ingredient.id] or 0) + take
+				moved += take
+				first = if first == "" then ingredient.id else first
+			end
+			if missing - math.max(take, 0) > 0 then
+				table.insert(short, ("%d %s %s"):format(missing - math.max(take, 0), ingredient.icon, ingredient.name))
+			end
+		end
+	end
+	data.pot.added = if next(added) then added else nil
+	if moved > 0 and not quiet then
+		Gestures.drop(player, first)
+	end
+	if #short > 0 then
+		local where = "Basics come from the peddler's cart; the magic grows in the garden"
+		if moved == 0 then
+			return false, ("Still needs %s. %s"):format(table.concat(short, ", "), where)
+		end
+		return true, ("Added what you had. Still needs %s"):format(table.concat(short, ", "))
+	end
+	if moved == 0 then
+		return false, "Everything's already in the pot"
 	end
 	return true, nil
 end

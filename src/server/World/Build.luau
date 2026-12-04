@@ -5,6 +5,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Palette = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"):WaitForChild("Palette"))
+local Ornaments = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Ornaments"))
 
 local Build = {}
 
@@ -133,6 +134,53 @@ function Build.quickKeys(prompt: ProximityPrompt, menuText: string): ProximityPr
 	menu.UIOffset = Vector2.new(0, 76) -- sit just under the E prompt
 	menu.Parent = prompt.Parent
 	return menu
+end
+
+-- A storybook sign like the store art (marketing/): the board turns maroon with a gold
+-- rim, puffy cloud scallops along its top and bottom edges, and a face (or two) with
+-- cream lettering, a crescent moon, sparkles, leaf sprigs and a heart (Ornaments).
+-- `faces` are the board's lettered sides. Returns the text labels, one per face.
+function Build.storySign(board: BasePart, faces: { Enum.NormalId }, text: string, pixelsPerStud: number?): { TextLabel }
+	local parent = board.Parent or board
+	local size = board.Size
+	board.Color = Palette.Maroon
+	board.Material = Enum.Material.SmoothPlastic
+	local thick = size.Z
+	-- Gold rim: a slightly bigger, thinner plate behind the board, showing round its edge.
+	local rim = Build.ghost(Build.part(parent, board.Name .. "Rim", Vector3.new(size.X + 0.3, size.Y + 0.3, thick * 0.7), board.CFrame, Palette.Lantern, Enum.Material.Metal))
+	rim.Anchored = true
+	-- Cloud scallops: round bumps along the top and bottom edges, each with a gold rim.
+	local bump = math.clamp(size.Y * 0.55, 0.5, 2.4)
+	local count = math.max(2, math.floor(size.X / (bump * 1.1)))
+	for _, edge in { 1, -1 } do
+		local diameter = if edge == 1 then bump else bump * 0.75
+		for i = 0, count - 1 do
+			local x = (i - (count - 1) / 2) * (size.X - diameter) / math.max(1, count - 1)
+			local big = edge == 1 and i == count // 2 and count % 2 == 1
+			local d = if big then diameter * 1.35 else diameter
+			local at = board.CFrame * CFrame.new(x, edge * (size.Y / 2 - d * 0.18), 0) * CFrame.Angles(math.rad(90), 0, 0)
+			Build.ghost(Build.cylinder(parent, "SignScallop", thick, d, at, Palette.Maroon, Enum.Material.SmoothPlastic))
+			Build.ghost(Build.cylinder(parent, "SignScallopRim", thick * 0.7, d + 0.3, at, Palette.Lantern, Enum.Material.Metal))
+		end
+	end
+	local labels = {}
+	for _, face in faces do
+		local gui = Instance.new("SurfaceGui")
+		gui.Name = "StorySign"
+		gui.Face = face
+		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		gui.PixelsPerStud = pixelsPerStud or 50
+		gui.LightInfluence = 0.15
+		gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+		gui.Parent = board
+		local holder = Instance.new("Frame")
+		holder.BackgroundTransparency = 1
+		holder.Size = UDim2.fromScale(1, 1)
+		holder.Parent = gui
+		local horizontal = if face == Enum.NormalId.Left or face == Enum.NormalId.Right then size.Z else size.X
+		table.insert(labels, Ornaments.signFace(holder, text, horizontal / size.Y))
+	end
+	return labels
 end
 
 return Build

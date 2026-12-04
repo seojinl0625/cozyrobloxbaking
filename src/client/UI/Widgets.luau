@@ -7,7 +7,7 @@ local Palette = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("C
 
 local Widgets = {}
 
-Widgets.TitleFont = Enum.Font.Fondamento -- storybook titles only, never small text
+Widgets.TitleFont = Enum.Font.Merriweather -- titles (bold via Ornaments.LetterFace), never small text
 Widgets.HeadingFont = Enum.Font.FredokaOne
 Widgets.BodyFont = Enum.Font.GothamMedium
 
@@ -66,6 +66,22 @@ function Widgets.label(parent: Instance, text: string, size: number, props: { [s
 	return l
 end
 
+-- A label that grows downward to fit its text, so long lines wrap on narrow screens
+-- instead of being cut off.
+function Widgets.wrapLabel(parent: Instance, text: string, size: number, props: { [string]: any }?): TextLabel
+	local l = Widgets.label(parent, text, size, props)
+	l.TextWrapped = true
+	l.TextTruncate = Enum.TextTruncate.None
+	l.AutomaticSize = Enum.AutomaticSize.Y
+	l.Size = UDim2.new(l.Size.X.Scale, l.Size.X.Offset, 0, 0)
+	return l
+end
+
+-- Tap targets: at least 40 px tall so they're easy to hit with a thumb.
+Widgets.ButtonHeight = 40
+Widgets.ButtonWidth = 104
+Widgets.SmallButtonWidth = 44
+
 function Widgets.button(parent: Instance, text: string, enabled: boolean, onClick: () -> ()): TextButton
 	local b = Instance.new("TextButton")
 	b.AutoButtonColor = enabled
@@ -75,8 +91,14 @@ function Widgets.button(parent: Instance, text: string, enabled: boolean, onClic
 	b.TextColor3 = if enabled then Palette.Butter else Palette.Walnut
 	b.BackgroundColor3 = if enabled then Palette.SageDark else Palette.Parchment
 	b.BackgroundTransparency = 0
-	b.Size = UDim2.fromOffset(96, 32)
-	Widgets.corner(b, 9)
+	b.Size = UDim2.fromOffset(Widgets.ButtonWidth, Widgets.ButtonHeight)
+	b.Selectable = enabled
+	Widgets.corner(b, 10)
+	local fit = Instance.new("UITextSizeConstraint")
+	fit.MaxTextSize = 15
+	fit.MinTextSize = 11
+	fit.Parent = b
+	b.TextScaled = true
 	if enabled then
 		b.Activated:Connect(onClick)
 	end
@@ -84,7 +106,13 @@ function Widgets.button(parent: Instance, text: string, enabled: boolean, onClic
 	return b
 end
 
--- A card row: icon, title, subtitle on the left and an action button on the right.
+-- Rows narrower than this put their buttons on a line of their own under the text.
+local NARROW_ROW = 380
+
+-- A card row: icon, title and subtitle on the left and its buttons on the right.
+-- Title and subtitle wrap, and the row grows to fit them. On a narrow screen the
+-- buttons drop below the text so the words get the full width.
+-- Returns the row and its subtitle label (so a countdown can update it in place).
 function Widgets.row(
 	parent: Instance,
 	order: number,
@@ -95,44 +123,110 @@ function Widgets.row(
 	enabled: boolean,
 	onClick: (() -> ())?,
 	accent: Color3? -- a glow colour for magical things (treats, Enchanted goods)
-): Frame
+): (Frame, TextLabel)
 	local row = Instance.new("Frame")
 	row.LayoutOrder = order
-	row.Size = UDim2.new(1, -8, 0, 52)
+	row.Size = UDim2.new(1, -8, 0, 0)
+	row.AutomaticSize = Enum.AutomaticSize.Y
 	row.BackgroundColor3 = Palette.Butter
 	Widgets.corner(row, 12)
 	Widgets.stroke(row, accent or Palette.Parchment, if accent then 3 else 2)
+	local pad = Instance.new("UIPadding")
+	pad.PaddingTop = UDim.new(0, 8)
+	pad.PaddingBottom = UDim.new(0, 8)
+	pad.PaddingLeft = UDim.new(0, 8)
+	pad.PaddingRight = UDim.new(0, 8)
+	pad.Parent = row
+	local minimum = Instance.new("UISizeConstraint")
+	minimum.MinSize = Vector2.new(0, 56)
+	minimum.Parent = row
 
 	local iconLabel = Widgets.label(row, icon, 24, {
-		Size = UDim2.fromOffset(40, 52),
-		Position = UDim2.fromOffset(8, 0),
+		Name = "Icon",
+		Size = UDim2.fromOffset(40, 40),
 		TextXAlignment = Enum.TextXAlignment.Center,
 		Font = Enum.Font.SourceSans,
 	})
 	iconLabel.TextYAlignment = Enum.TextYAlignment.Center
 
-	Widgets.label(row, title, 16, {
+	local text = Instance.new("Frame")
+	text.Name = "Text"
+	text.BackgroundTransparency = 1
+	text.Position = UDim2.fromOffset(46, 0)
+	text.Size = UDim2.new(1, -46, 0, 0)
+	text.AutomaticSize = Enum.AutomaticSize.Y
+	text.Parent = row
+	local list = Instance.new("UIListLayout")
+	list.SortOrder = Enum.SortOrder.LayoutOrder
+	list.Padding = UDim.new(0, 2)
+	list.Parent = text
+
+	Widgets.wrapLabel(text, title, 16, {
+		Name = "Title",
+		LayoutOrder = 1,
 		Font = Widgets.HeadingFont,
-		Position = UDim2.fromOffset(52, 6),
-		Size = UDim2.new(1, -170, 0, 20),
-		TextTruncate = Enum.TextTruncate.AtEnd,
 	})
-	Widgets.label(row, subtitle, 14, {
+	local sub = Widgets.wrapLabel(text, subtitle, 14, {
 		Name = "Subtitle",
-		Position = UDim2.fromOffset(52, 27),
-		Size = UDim2.new(1, -170, 0, 18),
+		LayoutOrder = 2,
 		TextColor3 = Palette.Walnut,
-		TextTruncate = Enum.TextTruncate.AtEnd,
 	})
+
+	-- Buttons line up right to left in here; extra ones (x5, ↩, ✕) are added with
+	-- Widgets.rowButton and sit to the left of the main one.
+	local actions = Instance.new("Frame")
+	actions.Name = "Actions"
+	actions.BackgroundTransparency = 1
+	actions.AnchorPoint = Vector2.new(1, 0)
+	actions.Position = UDim2.fromScale(1, 0)
+	actions.Size = UDim2.fromOffset(0, Widgets.ButtonHeight)
+	actions.AutomaticSize = Enum.AutomaticSize.X
+	actions.Parent = row
+	local actionList = Instance.new("UIListLayout")
+	actionList.FillDirection = Enum.FillDirection.Horizontal
+	actionList.HorizontalAlignment = Enum.HorizontalAlignment.Right
+	actionList.SortOrder = Enum.SortOrder.LayoutOrder
+	actionList.Padding = UDim.new(0, 6)
+	actionList.Parent = actions
 
 	if buttonText and onClick then
-		local b = Widgets.button(row, buttonText, enabled, onClick)
-		b.AnchorPoint = Vector2.new(1, 0.5)
-		b.Position = UDim2.new(1, -10, 0.5, 0)
+		local b = Widgets.button(actions, buttonText, enabled, onClick)
+		b.LayoutOrder = 100
 	end
 
+	-- Lay the row out for its width: buttons beside the text, or under it.
+	local function fit()
+		local width = row.AbsoluteSize.X
+		local buttons = actions.AbsoluteSize.X
+		if buttons <= 0 then
+			text.Size = UDim2.new(1, -46, 0, 0)
+			actions.Position = UDim2.fromScale(1, 0)
+		elseif width > 0 and width < NARROW_ROW then
+			text.Size = UDim2.new(1, -46, 0, 0)
+			actions.Position = UDim2.new(1, 0, 0, math.max(40, text.AbsoluteSize.Y) + 6)
+		else
+			text.Size = UDim2.new(1, -(46 + buttons + 8), 0, 0)
+			actions.Position = UDim2.fromScale(1, 0)
+		end
+	end
+	row:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+	actions:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+	text:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+
 	row.Parent = parent
-	return row
+	fit()
+	return row, sub
+end
+
+-- Another button on a row, to the left of its main button (smaller ones like x5 or ↩).
+function Widgets.rowButton(row: Frame, text: string, enabled: boolean, onClick: () -> (), small: boolean?): TextButton
+	local actions = row:FindFirstChild("Actions") :: Frame
+	local b = Widgets.button(actions, text, enabled, onClick)
+	if small then
+		b.Size = UDim2.fromOffset(Widgets.SmallButtonWidth, Widgets.ButtonHeight)
+	end
+	b.LayoutOrder = 50
+	return b
 end
 
 return Widgets

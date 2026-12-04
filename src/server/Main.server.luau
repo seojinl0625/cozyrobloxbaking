@@ -21,6 +21,7 @@ local Carry = require(script.Parent.Services.Carry)
 local Gestures = require(script.Parent.Services.Gestures)
 local Workers = require(script.Parent.Services.Workers)
 local BuildBakery = require(script.Parent.World.BuildBakery)
+local IngredientModels = require(script.Parent.World.IngredientModels)
 
 -- Remotes ------------------------------------------------------------------
 local remotes = Instance.new("Folder")
@@ -47,6 +48,9 @@ notify.Name = "Notify" -- server -> client: a short message to show
 notify.Parent = remotes
 
 remotes.Parent = ReplicatedStorage
+
+-- Little 3D models of every ingredient, for the pictures in the mixing pot's recipe screen.
+IngredientModels.publishPreviews()
 
 -- A puff of sparkles at the station when something magical happens.
 -- Any station part with a ParticleEmitter named "Sparkle" joins in.

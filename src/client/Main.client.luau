@@ -25,6 +25,7 @@ local ANNOUNCE = {
 	BuyUpgrade = true,
 	GrantWish = true,
 	BuyMarket = true,
+	FillPot = true, -- says what was still missing
 }
 
 local function request(action: string, a: any?, b: any?)
@@ -45,7 +46,7 @@ local function request(action: string, a: any?, b: any?)
 end
 
 BakeryUI.init(request)
-Tutorial.start(request)
+Tutorial.start(request, BakeryUI.hud())
 World.start()
 Prompts.start()
 Gestures.start()

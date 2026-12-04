@@ -9,6 +9,8 @@
 -- WindUI is built to be fetched with HttpGet + loadstring, which a published game
 -- can't do, and its dark hub style doesn't fit the cottage. See docs/STYLE_GUIDE.md.
 
+local ContextActionService = game:GetService("ContextActionService")
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
@@ -28,7 +30,9 @@ local Workers = require(Config:WaitForChild("Workers"))
 local Constants = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Constants"))
 
 local Widgets = require(script.Parent:WaitForChild("Widgets"))
+local Ornaments = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Ornaments"))
 local TreatBar = require(script.Parent.Parent:WaitForChild("TreatBar"))
+local InputHints = require(script.Parent.Parent:WaitForChild("InputHints"))
 
 type Request = (action: string, a: any?, b: any?) -> ()
 
@@ -48,6 +52,7 @@ local PANELS: { { id: string, title: string, icon: string, short: string, statio
 }
 
 local CURRENCY = Constants.CurrencyIcon
+local CLOSE_ACTION = "CozyCloseMenu"
 local ENCHANTED = Constants.EnchantedIcon
 
 local BakeryUI = {}
@@ -90,7 +95,32 @@ local function ingredientList(needs: { [string]: number }): string
 	return table.concat(parts, "  ")
 end
 
+-- Countdowns -------------------------------------------------------------------
+-- Timed rows (growing crops, stirring batter, baking, market restock) keep their
+-- tab steady: once a second only their text changes, and the tab is rebuilt only
+-- when a timer runs out (so the right button can appear) or something it watches
+-- changes. Buttons don't vanish and reappear under the player's finger.
+
+local liveTexts: { { label: TextLabel, text: () -> string } } = {}
+local flipAt = math.huge -- serverNow() when the open tab next needs a rebuild
+local watchKey: (() -> string)? = nil -- rebuild when this returns something new
+local lastKey = ""
+
+local function live(label: TextLabel, text: () -> string)
+	label.Text = text()
+	table.insert(liveTexts, { label = label, text = text })
+end
+
+local function flipsAt(t: number)
+	if t < flipAt then
+		flipAt = t
+	end
+end
+
 local function clearContent()
+	table.clear(liveTexts)
+	flipAt = math.huge
+	watchKey = nil
 	for _, child in content:GetChildren() do
 		if not child:IsA("UIListLayout") and not child:IsA("UIPadding") then
 			child:Destroy()
@@ -102,28 +132,25 @@ end
 
 local renderers: { [string]: () -> () } = {}
 
-local function note(order: number, text: string)
-	Widgets.label(content, text, 14, {
+local function note(order: number, text: string): TextLabel
+	return Widgets.wrapLabel(content, text, 14, {
 		LayoutOrder = order,
 		Font = Enum.Font.SourceSansItalic,
 		TextColor3 = Palette.Walnut,
-		Size = UDim2.new(1, -24, 0, 18),
+		Size = UDim2.new(1, -24, 0, 0),
 	})
 end
 
-local function heading(order: number, text: string)
-	Widgets.label(content, text, 16, {
+local function heading(order: number, text: string): TextLabel
+	return Widgets.wrapLabel(content, text, 16, {
 		LayoutOrder = order,
 		Font = Widgets.HeadingFont,
-		Size = UDim2.new(1, -16, 0, 22),
+		Size = UDim2.new(1, -16, 0, 0),
 	})
 end
 
-local function smallButton(row: Frame, text: string, enabled: boolean, rightOffset: number, onClick: () -> ())
-	local b = Widgets.button(row, text, enabled, onClick)
-	b.Size = UDim2.fromOffset(34, 30)
-	b.AnchorPoint = Vector2.new(1, 0.5)
-	b.Position = UDim2.new(1, -rightOffset, 0.5, 0)
+local function smallButton(row: Frame, text: string, enabled: boolean, onClick: () -> ())
+	Widgets.rowButton(row, text, enabled, onClick, true)
 end
 
 function renderers.Pantry()
@@ -144,7 +171,7 @@ function renderers.Pantry()
 				request("BuyIngredient", ingredient.id, 1)
 			end
 		)
-		smallButton(row, "x5", data.coins >= price * 5, 112, function()
+		smallButton(row, "x5", data.coins >= price * 5, function()
 			request("BuyIngredient", ingredient.id, 5)
 		end)
 	end
@@ -188,7 +215,12 @@ function renderers.Garden()
 				anyRipe = true
 				Widgets.row(content, order, crop.icon, ("Bed %d"):format(bed), ("%d %s are ripe!"):format(crop.yield or 1, crop.name), nil, false, nil, Palette.Starlight)
 			else
-				Widgets.row(content, order, crop.icon, ("Bed %d"):format(bed), ("Growing %s  ·  %s left"):format(crop.name, formatTime(remaining)), nil, false, nil)
+				local _, sub = Widgets.row(content, order, crop.icon, ("Bed %d"):format(bed), "", nil, false, nil)
+				local readyAt, name = plot.readyAt, crop.name
+				live(sub, function()
+					return ("Growing %s  ·  %s left"):format(name, formatTime(readyAt - serverNow()))
+				end)
+				flipsAt(readyAt)
 			end
 		else
 			firstFree = firstFree or bed
@@ -237,7 +269,12 @@ local function potRow(order: number, freeOven: number?)
 	local batches = pot.batches or 1
 	local batchText = if batches > 1 then ("%d batches of "):format(batches) else ""
 	if remaining > 0 then
-		Widgets.row(content, order, "🥣", ("Stirring %s%s batter"):format(batchText, recipe.name), ("The spoon is stirring by itself  ·  %s left"):format(formatTime(remaining)), nil, false, nil, recipe.glow)
+		local _, sub = Widgets.row(content, order, "🥣", ("Stirring %s%s batter"):format(batchText, recipe.name), "", nil, false, nil, recipe.glow)
+		local readyAt = pot.readyAt :: number
+		live(sub, function()
+			return ("The spoon is stirring by itself  ·  %s left"):format(formatTime(readyAt - serverNow()))
+		end)
+		flipsAt(readyAt)
 	else
 		Widgets.row(
 			content,
@@ -264,26 +301,65 @@ local function firstFreeOven(): number?
 	return nil
 end
 
--- The mixing pot: 1) choose a recipe, 2) drop each ingredient in, 3) mix.
+-- A 3D picture of an ingredient: its little model (published by the server in
+-- ReplicatedStorage.IngredientPreviews) in a ViewportFrame, or its emoji until then.
+local previewFolder: Instance? = nil
+local function ingredientPicture(parent: Instance, ingredientId: string, size: number): GuiObject
+	local ingredient = Ingredients.ById[ingredientId]
+	local folder = previewFolder or ReplicatedStorage:FindFirstChild("IngredientPreviews")
+	previewFolder = folder
+	local source = if folder then folder:FindFirstChild(ingredientId) else nil
+	if not source or not source:IsA("Model") then
+		return Widgets.label(parent, if ingredient then ingredient.icon else "?", math.floor(size * 0.55), {
+			Name = "Picture",
+			Size = UDim2.fromOffset(size, size),
+			Font = Enum.Font.SourceSans,
+			TextXAlignment = Enum.TextXAlignment.Center,
+		})
+	end
+	local view = Instance.new("ViewportFrame")
+	view.Name = "Picture"
+	view.Size = UDim2.fromOffset(size, size)
+	view.BackgroundColor3 = Palette.Cream
+	view.Ambient = Color3.fromRGB(200, 190, 170)
+	view.LightColor = Color3.fromRGB(255, 240, 214)
+	view.LightDirection = Vector3.new(-0.4, -1, 0.6)
+	Widgets.corner(view, 12)
+	local model = source:Clone() :: Model
+	model.Parent = view
+	local box, extents = model:GetBoundingBox()
+	local camera = Instance.new("Camera")
+	camera.FieldOfView = 30
+	local radius = extents.Magnitude / 2
+	local distance = radius / math.tan(math.rad(camera.FieldOfView / 2)) * 1.05
+	-- The labelled front faces -Z; look at it from a little above and to one side.
+	local direction = Vector3.new(0.45, 0.5, -1).Unit
+	camera.CFrame = CFrame.lookAt(box.Position + direction * distance, box.Position)
+	camera.Parent = view
+	view.CurrentCamera = camera
+	view.Parent = parent
+	return view
+end
+
+-- The mixing pot's recipe screen: choose a recipe, see each ingredient as a 3D
+-- picture with how many it needs and how many are in the pantry, add them (all at
+-- once for one batch, or one at a time, with undo), then Mix batter and Bake batch.
 function renderers.Pot()
 	local data = state.data
 	local pot = data.pot
 	local potBusy = pot.recipeId ~= nil
-	potRow(0, firstFreeOven())
+	local freeOven = firstFreeOven()
+	potRow(0, freeOven)
 	local order = 1
-	if potBusy then
-		note(order, "Pour this batter into an oven before starting the next one.")
-		order += 1
-	end
 
-	-- 1. The recipe toggle: one button per learned recipe.
-	heading(order, "1. Choose what to make")
+	heading(order, "Choose a recipe")
 	order += 1
 	local strip = Instance.new("ScrollingFrame")
+	strip.Name = "RecipeStrip"
 	strip.LayoutOrder = order
 	strip.BackgroundTransparency = 1
 	strip.BorderSizePixel = 0
-	strip.Size = UDim2.new(1, -16, 0, 76)
+	strip.Size = UDim2.new(1, -16, 0, 80)
 	strip.ScrollingDirection = Enum.ScrollingDirection.X
 	strip.AutomaticCanvasSize = Enum.AutomaticSize.X
 	strip.CanvasSize = UDim2.new()
@@ -302,7 +378,7 @@ function renderers.Pot()
 			b.LayoutOrder = i
 			b.AutoButtonColor = not potBusy
 			b.Text = ""
-			b.Size = UDim2.fromOffset(88, 68)
+			b.Size = UDim2.fromOffset(88, 72)
 			b.BackgroundColor3 = if chosen then Palette.Butter else Palette.Cream
 			Widgets.corner(b, 12)
 			Widgets.stroke(b, if chosen then recipe.glow else Palette.Parchment, if chosen then 3 else 1.5)
@@ -316,8 +392,8 @@ function renderers.Pot()
 				Font = Widgets.HeadingFont,
 				TextXAlignment = Enum.TextXAlignment.Center,
 				TextWrapped = true,
-				Position = UDim2.fromOffset(3, 32),
-				Size = UDim2.new(1, -6, 0, 32),
+				Position = UDim2.fromOffset(3, 34),
+				Size = UDim2.new(1, -6, 0, 34),
 			})
 			if not potBusy and not chosen then
 				b.Activated:Connect(function()
@@ -332,70 +408,166 @@ function renderers.Pot()
 		note(order, "Tap a recipe above to see what goes in it.")
 		order += 1
 	else
-		-- 2. Drop each ingredient into the pot.
-		heading(order, ("2. Drop the %s ingredients into the pot"):format(recipe.name))
+		local bakeTime = formatTime(Upgrades.bakeSeconds(recipe.bakeSeconds, data.upgrades))
+		Widgets.row(
+			content,
+			order,
+			recipe.icon,
+			recipe.name,
+			("One batch  ·  mixes in %s, bakes in %s  ·  sells for %d %s"):format(formatTime(Constants.MixSeconds), bakeTime, recipe.sellPrice, CURRENCY),
+			nil,
+			false,
+			nil,
+			recipe.glow
+		)
 		order += 1
+
+		-- One card per ingredient: picture, name, how many are in the pot out of how
+		-- many it needs, pantry stock, and Add 1 / undo.
 		local added = (not potBusy and pot.added) or {}
 		local complete = true
-		for _, ingredient in Ingredients.List do
+		local canAddAny = false
+		local missingText = {}
+		local grid = Instance.new("Frame")
+		grid.Name = "Ingredients"
+		grid.LayoutOrder = order
+		grid.BackgroundTransparency = 1
+		grid.Size = UDim2.new(1, -8, 0, 0)
+		grid.AutomaticSize = Enum.AutomaticSize.Y
+		grid.Parent = content
+		local gridLayout = Instance.new("UIGridLayout")
+		gridLayout.CellSize = UDim2.fromOffset(136, 196)
+		gridLayout.CellPadding = UDim2.fromOffset(8, 8)
+		gridLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+		gridLayout.SortOrder = Enum.SortOrder.LayoutOrder
+		gridLayout.Parent = grid
+		order += 1
+
+		for i, ingredient in Ingredients.List do
 			local needed = recipe.ingredients[ingredient.id]
-			if needed then
-				local inPot = added[ingredient.id] or 0
-				local have = data.ingredients[ingredient.id] or 0
-				if inPot < needed then
-					complete = false
-				end
-				local done = inPot >= needed
-				local row = Widgets.row(
-					content,
-					order,
-					ingredient.icon,
-					("%s  %d/%d"):format(ingredient.name, inPot, needed),
-					if done then "In the pot ✓" else ("You have %d%s"):format(have, if have == 0 then (if ingredient.source == "Garden" then "  ·  grow it in the garden" else "  ·  buy it at the peddler's cart") else ""),
-					if done then "Added" else "Drop in",
-					not potBusy and not done and have > 0,
-					function()
-						request("DropIngredient", ingredient.id)
-					end,
-					if done then Palette.Sage else nil
-				)
-				if inPot > 0 and not potBusy then
-					smallButton(row, "↩", true, 112, function()
-						request("TakeFromPot", ingredient.id)
-					end)
-				end
-				order += 1
+			if not needed then
+				continue
 			end
+			local inPot = if potBusy then needed else added[ingredient.id] or 0
+			local have = data.ingredients[ingredient.id] or 0
+			local done = inPot >= needed
+			if not done then
+				complete = false
+				if have > 0 then
+					canAddAny = true
+				end
+				if have < needed - inPot then
+					table.insert(missingText, ("%d %s"):format(needed - inPot - have, ingredient.name))
+				end
+			end
+
+			local card = Instance.new("Frame")
+			card.Name = ingredient.id
+			card.LayoutOrder = i
+			card.BackgroundColor3 = Palette.Butter
+			Widgets.corner(card, 12)
+			Widgets.stroke(card, if done then Palette.Sage else Palette.Parchment, if done then 3 else 2)
+			card.Parent = grid
+
+			local picture = ingredientPicture(card, ingredient.id, 72)
+			picture.AnchorPoint = Vector2.new(0.5, 0)
+			picture.Position = UDim2.new(0.5, 0, 0, 8)
+			Widgets.label(card, ingredient.name, 14, {
+				Font = Widgets.HeadingFont,
+				TextXAlignment = Enum.TextXAlignment.Center,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+				TextWrapped = false,
+				Position = UDim2.fromOffset(4, 84),
+				Size = UDim2.new(1, -8, 0, 18),
+			})
+			Widgets.label(card, if potBusy then "Mixed ✓" elseif done then ("%d/%d in the pot ✓"):format(inPot, needed) else ("%d/%d in the pot"):format(inPot, needed), 13, {
+				Name = "Count",
+				Font = Enum.Font.GothamBold,
+				TextColor3 = if done then Palette.SageDark else Palette.Ink,
+				TextXAlignment = Enum.TextXAlignment.Center,
+				Position = UDim2.fromOffset(4, 104),
+				Size = UDim2.new(1, -8, 0, 16),
+			})
+			Widgets.label(card, if have == 0 and not done then (if ingredient.source == "Garden" then "Pantry: 0 · grow more" else "Pantry: 0 · buy more") else ("Pantry: %d"):format(have), 12, {
+				Name = "Stock",
+				TextColor3 = if have == 0 and not done then Palette.Rose else Palette.Walnut,
+				TextXAlignment = Enum.TextXAlignment.Center,
+				Position = UDim2.fromOffset(4, 122),
+				Size = UDim2.new(1, -8, 0, 16),
+			})
+			local undo = Widgets.button(card, "↩", not potBusy and inPot > 0, function()
+				request("TakeFromPot", ingredient.id)
+			end)
+			undo.Size = UDim2.fromOffset(40, Widgets.ButtonHeight)
+			undo.Position = UDim2.new(0, 6, 1, -46)
+			local addOne = Widgets.button(card, if done then "Added" else "Add 1", not potBusy and not done and have > 0, function()
+				request("DropIngredient", ingredient.id)
+			end)
+			addOne.Size = UDim2.new(1, -58, 0, Widgets.ButtonHeight)
+			addOne.Position = UDim2.new(0, 52, 1, -46)
 		end
 
-		-- 3. Mix.
-		heading(order, "3. Stir it all together")
-		order += 1
+		-- The three steps as one row of big buttons: Add all, Mix batter, Bake batch.
 		local size = Upgrades.potBatches(data.upgrades)
 		local extra = size - 1
 		for id, needed in recipe.ingredients do
 			extra = math.min(extra, (data.ingredients[id] or 0) // needed)
 		end
 		local batches = 1 + math.max(0, extra)
-		Widgets.row(
-			content,
-			order,
-			"🥄",
-			if complete then "Everything's in!" else "Not everything is in yet",
-			if size > 1
-				then ("Mixes %d batch%s (extra batches come from your pantry). Bakes in %s."):format(batches, if batches == 1 then "" else "es", formatTime(Upgrades.bakeSeconds(recipe.bakeSeconds, data.upgrades)))
-				else ("Bakes in %s."):format(formatTime(Upgrades.bakeSeconds(recipe.bakeSeconds, data.upgrades))),
-			if batches > 1 then ("Mix ×%d"):format(batches) else "Mix",
-			complete and not potBusy,
-			function()
+		local ready = potBusy and (pot.readyAt or 0) <= serverNow()
+
+		local bar = Instance.new("Frame")
+		bar.Name = "Steps"
+		bar.LayoutOrder = order
+		bar.BackgroundTransparency = 1
+		bar.Size = UDim2.new(1, -8, 0, 0)
+		bar.AutomaticSize = Enum.AutomaticSize.Y
+		bar.Parent = content
+		local barLayout = Instance.new("UIListLayout")
+		barLayout.FillDirection = Enum.FillDirection.Horizontal
+		barLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+		barLayout.SortOrder = Enum.SortOrder.LayoutOrder
+		barLayout.Padding = UDim.new(0, 8)
+		barLayout.Wraps = true
+		barLayout.Parent = bar
+		order += 1
+		local steps = {
+			{ text = "Add all", enabled = not potBusy and not complete and canAddAny, go = function()
+				request("FillPot")
+			end },
+			{ text = if batches > 1 and complete then ("Mix batter ×%d"):format(batches) else "Mix batter", enabled = not potBusy and complete, go = function()
 				request("MixPot", batches)
-			end,
-			if complete then recipe.glow else nil
-		)
+			end },
+			{ text = "Bake batch", enabled = ready and freeOven ~= nil, go = function()
+				request("StartBake", freeOven)
+			end },
+		}
+		for i, step in steps do
+			local b = Widgets.button(bar, ("%d. %s"):format(i, step.text), step.enabled, step.go)
+			b.LayoutOrder = i
+			b.Size = UDim2.fromOffset(136, 44)
+		end
+
+		-- One line saying what happens next.
+		local nextStep
+		if potBusy and not ready then
+			nextStep = "The spoon is stirring. Bake batch lights up when the batter is ready."
+		elseif ready and not freeOven then
+			nextStep = "Every oven is busy. Collect a bake first, then Bake batch."
+		elseif ready then
+			nextStep = "The batter is ready: press Bake batch to pour it into a clay oven."
+		elseif complete then
+			nextStep = if size > 1
+				then ("Everything's in! Mix batter mixes %d batch%s (extra batches come straight from your pantry)."):format(batches, if batches == 1 then "" else "es")
+				else "Everything's in! Press Mix batter."
+		elseif #missingText > 0 then
+			nextStep = ("Not enough in the pantry: still need %s. Basics come from the peddler's cart; the magic grows in the garden."):format(table.concat(missingText, ", "))
+		else
+			nextStep = "Press Add all to put in one batch, or Add 1 at a time."
+		end
+		note(order, nextStep)
 		order += 1
 	end
-	note(order, "Basics come from the peddler's cart; the magic grows in the garden.")
-	order += 1
 	expandRow(order, "PotSize", ("More mixing space: your pot holds %d batch%s"):format(Upgrades.potBatches(data.upgrades), if Upgrades.potBatches(data.upgrades) == 1 then "" else "es"))
 end
 
@@ -418,7 +590,12 @@ function renderers.Oven()
 					request("Collect", slot)
 				end, recipe.glow)
 			else
-				Widgets.row(content, order, recipe.icon, name, ("Baking %s  ·  %s left"):format(recipe.name, formatTime(remaining)), nil, false, nil)
+				local _, sub = Widgets.row(content, order, recipe.icon, name, "", nil, false, nil)
+				local readyAt, treat = oven.readyAt, recipe.name
+				live(sub, function()
+					return ("Baking %s  ·  %s left"):format(treat, formatTime(readyAt - serverNow()))
+				end)
+				flipsAt(readyAt)
 			end
 		else
 			Widgets.row(content, order, "🪵", name, "Embers glowing, waiting for batter", nil, false, nil)
@@ -441,7 +618,7 @@ function renderers.Oven()
 	potRow(order, firstFreeOven())
 	if not data.pot.recipeId then
 		order += 1
-		Widgets.row(content, order, "🥣", "Mix some batter", "Walk over to your mixing pot and press E", nil, false, nil)
+		Widgets.row(content, order, "🥣", "Mix some batter", InputHints.format("Walk over to your mixing pot and {e}"), nil, false, nil)
 	end
 	order += 1
 	note(order, ("Each bake has a %d%% chance to come out Enchanted %s"):format(math.floor(Upgrades.enchantChance(data.upgrades) * 100 + 0.5), ENCHANTED))
@@ -479,7 +656,7 @@ function renderers.Display()
 	order = 1001
 	heading(order, "Glass showcases")
 	order += 1
-	note(order, "Stock a case (or press E at it) and visitors pick a treat themselves, then pay.")
+	note(order, InputHints.format("Stock a case (or {e} at it) and visitors pick a treat themselves, then pay."))
 	for index = 1, cases do
 		local icons = {}
 		local filled = 0
@@ -507,7 +684,7 @@ function renderers.Display()
 			end,
 			Palette.Starlight
 		)
-		smallButton(row, "↩", filled > 0, 112, function()
+		smallButton(row, "↩", filled > 0, function()
 			request("ClearCase", index)
 		end)
 	end
@@ -538,7 +715,7 @@ function renderers.Wishes()
 				end,
 				Palette.Lavender
 			)
-			smallButton(row, "✕", true, 112, function()
+			smallButton(row, "✕", true, function()
 				request("DeclineWish", i)
 			end)
 			note(i * 2, ('"...%s." %s, %s'):format(wish.reason, customer.name, customer.about))
@@ -714,15 +891,26 @@ function renderers.Market()
 	local cycle = Market.cycle(now)
 	local stock = Market.stock(cycle)
 	local bought = if data.market and data.market.cycle == cycle then data.market.bought else {}
-	local left = math.floor(Market.restockIn(now))
-	heading(0, ("Restocks in %d:%02d"):format(left // 60, left % 60))
-	note(1, "Walk up to a stall and press E to buy from it. ⭐ marks a limited edition.")
+	live(heading(0, ""), function()
+		local left = math.max(0, math.floor(Market.restockIn(Workspace:GetServerTimeNow())))
+		return ("Restocks in %d:%02d"):format(left // 60, left % 60)
+	end)
+	flipsAt(serverNow() + Market.restockIn(now))
+	note(1, InputHints.format("Walk up to a stall and {e} to buy from it. ⭐ marks a limited edition."))
 	local order = 2
 	local stalls = table.clone(Market.Stalls)
 	if marketStall then
 		table.sort(stalls, function(a, b)
 			return a.id == marketStall and b.id ~= marketStall
 		end)
+	end
+	-- Rebuild when you walk up to a stall or away from one (its Buy buttons change).
+	watchKey = function()
+		local near = {}
+		for _, stall in Market.Stalls do
+			table.insert(near, if nearStall(stall.id) then "1" else "0")
+		end
+		return table.concat(near)
 	end
 	for _, stall in stalls do
 		local here = nearStall(stall.id)
@@ -764,11 +952,13 @@ function renderers.Market()
 end
 
 local tabButtons: { [string]: TextButton } = {}
+local dockButtons: { [string]: TextButton } = {}
 local sidebar: ScrollingFrame
 local windowScale: UIScale
 local panelSubtitle: TextLabel
 local notifyStack: Frame
 local compact = false
+local closeButton: TextButton
 
 local SUBTITLES = {
 	Pantry = "Everyday basics for a few glimmer",
@@ -784,8 +974,24 @@ local SUBTITLES = {
 	Workers = "Hire woodland helpers in aprons, each with their own skill",
 }
 
--- Highlight the selected tab and grow its little gilt marker.
-local function moveMarker(panelId: string)
+-- Highlight the selected tab (sidebar marker and dock button); nil clears it.
+local function moveMarker(panelId: string?)
+	for id, b in dockButtons do
+		local selected = id == panelId
+		b.BackgroundColor3 = if selected then Palette.Blush else Palette.Maroon
+		local caption = b:FindFirstChild("Caption") :: TextLabel?
+		if caption then
+			caption.TextColor3 = if selected then Palette.Maroon else Palette.SignCream
+		end
+		local ring = b:FindFirstChild("Ring") :: UIStroke?
+		if ring then
+			ring.Thickness = if selected then 3 else 1.5
+		end
+		local pip = b:FindFirstChild("Pip") :: Frame?
+		if pip then
+			pip.Visible = selected
+		end
+	end
 	for id, b in tabButtons do
 		local selected = id == panelId
 		b.BackgroundTransparency = if selected then 0 else 1
@@ -808,9 +1014,38 @@ local function render()
 	wishesLabel.Text = ("💌 %d"):format(state.data.stats.wishes or 0)
 	if currentPanel then
 		local scroll = content.CanvasPosition
+		local strip = content:FindFirstChild("RecipeStrip") :: ScrollingFrame?
+		local stripScroll = if strip then strip.CanvasPosition else nil
+		-- Remember a gamepad selection inside the tab so it survives the rebuild.
+		local selected = GuiService.SelectedObject
+		local selectedText, selectedOrder = nil, nil
+		if selected and selected:IsA("TextButton") and selected:IsDescendantOf(content) then
+			local holder = selected.Parent and selected.Parent.Parent
+			selectedText = selected.Text
+			selectedOrder = if holder and holder:IsA("GuiObject") then holder.LayoutOrder else nil
+		end
 		clearContent()
 		renderers[currentPanel]()
+		local key = watchKey
+		lastKey = if key then key() else ""
 		content.CanvasPosition = scroll
+		local newStrip = content:FindFirstChild("RecipeStrip") :: ScrollingFrame?
+		if newStrip and stripScroll then
+			newStrip.CanvasPosition = stripScroll
+		end
+		if selectedText then
+			local again: GuiObject = closeButton
+			for _, d in content:GetDescendants() do
+				if d:IsA("TextButton") and d.Text == selectedText and d.Selectable then
+					local holder = d.Parent and d.Parent.Parent
+					if not selectedOrder or (holder and holder:IsA("GuiObject") and holder.LayoutOrder == selectedOrder) then
+						again = d
+						break
+					end
+				end
+			end
+			GuiService.SelectedObject = again
+		end
 	end
 end
 
@@ -891,41 +1126,50 @@ local TRAVEL = {
 	end },
 }
 
-local function buildTravel()
+local hud: Frame -- the top-left column: glimmer, wishes, day clock and travel
+
+-- Garden / Home / Market shortcuts, a row in the HUD under the day clock.
+local function buildTravel(parent: Frame)
 	local bar = Instance.new("Frame")
 	bar.Name = "Travel"
+	bar.LayoutOrder = 3
 	bar.BackgroundTransparency = 1
-	-- In its own ScreenGui that ignores the top bar inset, so the buttons sit right at
-	-- the top of the screen, centred between Roblox's own menu buttons.
-	local topGui = Instance.new("ScreenGui")
-	topGui.Name = "CozyTravel"
-	topGui.ResetOnSpawn = false
-	topGui.IgnoreGuiInset = true
-	topGui.DisplayOrder = 2
-	topGui.Parent = gui.Parent
-	bar.AnchorPoint = Vector2.new(0.5, 0)
-	bar.Position = UDim2.new(0.5, 0, 0, 10)
-	bar.Size = UDim2.fromOffset(0, 30)
-	bar.AutomaticSize = Enum.AutomaticSize.X
-	bar.Parent = topGui
+	bar.Size = UDim2.fromOffset(216, 40)
+	bar.Parent = parent
 	local layout = Instance.new("UIListLayout")
 	layout.FillDirection = Enum.FillDirection.Horizontal
-	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Padding = UDim.new(0, 6)
 	layout.Parent = bar
 	for i, place in TRAVEL do
 		local b = Instance.new("TextButton")
 		b.Name = place.label
 		b.LayoutOrder = i
-		b.Size = UDim2.fromOffset(84, 30)
-		b.BackgroundColor3 = if i == 1 then Palette.Sage else Palette.Butter
+		b.Size = UDim2.fromOffset(68, 40)
+		b.BackgroundColor3 = Palette.Maroon
 		b.Font = Widgets.HeadingFont
-		b.TextSize = 14
-		b.TextColor3 = if i == 1 then Palette.Butter else Palette.Ink
-		b.Text = ("%s %s"):format(place.icon, place.label)
+		b.TextSize = 13
+		b.TextColor3 = Palette.SignCream
+		b.Text = ""
 		b.AutoButtonColor = true
-		Widgets.corner(b, 15)
-		Widgets.gradientStroke(b, Palette.Gilt, Palette.Rose, 1.5)
+		Widgets.corner(b, 12)
+		Widgets.gradientStroke(b, Palette.Lantern, Palette.PinkHeart, 1.5)
+		-- Icon over its name, like the dock, so all three fit a phone's HUD.
+		Widgets.label(b, place.icon, 17, {
+			Name = "Icon",
+			Font = Enum.Font.SourceSans,
+			TextXAlignment = Enum.TextXAlignment.Center,
+			Position = UDim2.fromOffset(0, 2),
+			Size = UDim2.new(1, 0, 0, 20),
+		})
+		Widgets.label(b, place.label, 11, {
+			Name = "Caption",
+			Font = Widgets.HeadingFont,
+			TextColor3 = b.TextColor3,
+			TextXAlignment = Enum.TextXAlignment.Center,
+			Position = UDim2.new(0, 0, 1, -17),
+			Size = UDim2.new(1, 0, 0, 14),
+		})
 		b.Activated:Connect(function()
 			teleportTo(place.go())
 		end)
@@ -934,26 +1178,54 @@ local function buildTravel()
 end
 
 local function buildHud()
-	local function pill(name: string, x: number, width: number, y: number?): TextLabel
+	hud = Instance.new("Frame")
+	hud.Name = "Hud"
+	hud.BackgroundTransparency = 1
+	hud.Position = UDim2.fromOffset(12, 8)
+	hud.Size = UDim2.fromOffset(216, 0)
+	hud.AutomaticSize = Enum.AutomaticSize.Y
+	hud.Parent = gui
+	local column = Instance.new("UIListLayout")
+	column.SortOrder = Enum.SortOrder.LayoutOrder
+	column.Padding = UDim.new(0, 6)
+	column.Parent = hud
+
+	local topRow = Instance.new("Frame")
+	topRow.Name = "Counters"
+	topRow.LayoutOrder = 1
+	topRow.BackgroundTransparency = 1
+	topRow.Size = UDim2.fromOffset(216, 32)
+	topRow.Parent = hud
+	local rowLayout = Instance.new("UIListLayout")
+	rowLayout.FillDirection = Enum.FillDirection.Horizontal
+	rowLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	rowLayout.Padding = UDim.new(0, 6)
+	rowLayout.Parent = topRow
+
+	local function pill(name: string, parent: Instance, order: number, width: number): TextLabel
 		local frame = Instance.new("Frame")
 		frame.Name = name
+		frame.LayoutOrder = order
 		frame.Size = UDim2.fromOffset(width, 32)
-		frame.Position = UDim2.fromOffset(x, y or 8)
-		frame.BackgroundColor3 = Palette.Butter
+		frame.BackgroundColor3 = Palette.Blush
 		Widgets.corner(frame, 16)
-		Widgets.gradientStroke(frame, Palette.Gilt, Palette.Rose, 1.5)
-		frame.Parent = gui
+		Widgets.gradientStroke(frame, Palette.Lantern, Palette.PinkHeart, 2)
+		frame.Parent = parent
 		return Widgets.label(frame, "...", 17, {
 			Size = UDim2.fromScale(1, 1),
 			Font = Widgets.HeadingFont,
+			TextColor3 = Palette.Maroon,
 			TextXAlignment = Enum.TextXAlignment.Center,
+			TextWrapped = false,
 		})
 	end
-	coinsLabel = pill("Glimmer", 12, 110)
-	wishesLabel = pill("Wishes", 128, 70)
-	clockLabel = pill("DayClock", 12, 210, 46)
+	coinsLabel = pill("Glimmer", topRow, 1, 130)
+	wishesLabel = pill("Wishes", topRow, 2, 80)
+	clockLabel = pill("DayClock", hud, 2, 216)
 	clockLabel.TextSize = 13
+	buildTravel(hud)
 
+	-- The dock: one button per menu along the bottom; the open one lights up.
 	local bar = Instance.new("Frame")
 	bar.Name = "Shortcuts"
 	bar.BackgroundTransparency = 1
@@ -970,17 +1242,19 @@ local function buildHud()
 	local layout = Instance.new("UIListLayout")
 	layout.FillDirection = Enum.FillDirection.Horizontal
 	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Padding = UDim.new(0, 4)
 	layout.Parent = bar
 
-	for _, info in PANELS do
+	for i, info in PANELS do
 		if info.station then
 			continue
 		end
 		local b = Instance.new("TextButton")
 		b.Name = info.id
+		b.LayoutOrder = i
 		b.Size = UDim2.fromOffset(46, 48)
-		b.BackgroundColor3 = Palette.Sage
+		b.BackgroundColor3 = Palette.Maroon
 		b.Text = ""
 		Widgets.corner(b, 12)
 		-- Icon on top, its name underneath so every button says what it does.
@@ -996,11 +1270,27 @@ local function buildHud()
 			Size = UDim2.new(1, -4, 0, 12),
 			Position = UDim2.new(0, 2, 1, -16),
 			Font = Enum.Font.GothamBold,
-			TextColor3 = Palette.Butter,
+			TextColor3 = Palette.SignCream,
 			TextScaled = true,
 			TextXAlignment = Enum.TextXAlignment.Center,
 		})
-		Widgets.stroke(b, Palette.Gilt, 1.5)
+		local stroke = Instance.new("UIStroke")
+		stroke.Name = "Ring"
+		stroke.Color = Palette.Lantern
+		stroke.Thickness = 1.5
+		stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		stroke.Parent = b
+		-- A little gilt pip under the button marks the open menu.
+		local pip = Instance.new("Frame")
+		pip.Name = "Pip"
+		pip.AnchorPoint = Vector2.new(0.5, 0)
+		pip.Position = UDim2.new(0.5, 0, 1, 2)
+		pip.Size = UDim2.fromOffset(18, 4)
+		pip.BackgroundColor3 = Palette.Lantern
+		pip.BorderSizePixel = 0
+		pip.Visible = false
+		Widgets.corner(pip, 2)
+		pip.Parent = b
 		b.Activated:Connect(function()
 			if currentPanel == info.id then
 				BakeryUI.close()
@@ -1009,9 +1299,8 @@ local function buildHud()
 			end
 		end)
 		b.Parent = bar
+		dockButtons[info.id] = b
 	end
-
-	buildTravel()
 end
 
 -- Drag a window around by its title bar (mouse or touch).
@@ -1046,66 +1335,60 @@ end
 local function buildWindow()
 	panel = Instance.new("Frame")
 	panel.Name = "Window"
-	panel.AnchorPoint = Vector2.new(0.5, 0.5)
-	panel.Position = UDim2.fromScale(0.5, 0.47)
-	panel.Size = UDim2.new(0.94, 0, 0.68, 0)
-	panel.BackgroundColor3 = Palette.Parchment
+	panel.AnchorPoint = Vector2.new(0.5, 0)
+	panel.Position = UDim2.new(0.5, 0, 0, 8)
+	panel.Size = UDim2.fromOffset(720, 480) -- fitted to the screen below (fitWindow)
+	panel.BackgroundColor3 = Palette.Blush
 	panel.Visible = false
 	Widgets.corner(panel, 18)
-	Widgets.stroke(panel, Palette.Gilt, 3)
+	Widgets.stroke(panel, Palette.Lantern, 3)
 	panel.Parent = gui
 	windowScale = Instance.new("UIScale")
 	windowScale.Parent = panel
 
-	local limit = Instance.new("UISizeConstraint")
-	limit.MaxSize = Vector2.new(720, 480)
-	limit.Parent = panel
-
-	-- Title bar: three little dots (the rose one closes), title, and a name tag.
+	-- Title bar: three little dots, title, a name tag and a big close button.
 	local header = Instance.new("Frame")
 	header.Name = "TitleBar"
 	header.Size = UDim2.new(1, 0, 0, 52)
-	header.BackgroundColor3 = Palette.Twilight
+	header.BackgroundColor3 = Palette.Maroon
 	header.Active = true
 	Widgets.corner(header, 18)
 	header.Parent = panel
 	-- Square off the bottom corners of the title bar.
 	local filler = Instance.new("Frame")
 	filler.BorderSizePixel = 0
-	filler.BackgroundColor3 = Palette.Twilight
+	filler.BackgroundColor3 = Palette.Maroon
 	filler.Position = UDim2.new(0, 0, 1, -18)
 	filler.Size = UDim2.new(1, 0, 0, 18)
 	filler.Parent = header
+	-- A strip of pink gingham under the title bar, like the tablecloths in the store art.
+	local gingham = Ornaments.gingham(panel, 4, 2, 184)
+	gingham.Position = UDim2.fromOffset(0, 52)
 	makeDraggable(header, panel)
 
-	for i, color in { Palette.Rose, Palette.Starlight, Palette.Sage } do
-		local dot = Instance.new("TextButton")
-		dot.Name = "Dot"
-		dot.Text = ""
-		dot.AutoButtonColor = i == 1
-		dot.BackgroundColor3 = color
-		dot.Size = UDim2.fromOffset(14, 14)
-		dot.AnchorPoint = Vector2.new(0, 0.5)
-		dot.Position = UDim2.new(0, 16 + (i - 1) * 22, 0.5, 0)
-		Widgets.corner(dot, 7)
-		dot.Parent = header
-		if i == 1 then
-			dot.Activated:Connect(function()
-				BakeryUI.close()
-			end)
-		end
-	end
+	-- A crescent moon and two sparkles, like the signs in the store art.
+	local dots: { GuiObject } = {}
+	local charm = Instance.new("Frame")
+	charm.Name = "Charm"
+	charm.BackgroundTransparency = 1
+	charm.Size = UDim2.fromOffset(72, 52)
+	charm.ZIndex = 2
+	charm.Parent = header
+	table.insert(dots, charm)
+	Ornaments.crescent(charm, UDim2.fromOffset(32, 26), UDim2.fromOffset(28, 28), Palette.Lantern, Palette.Maroon, 3)
+	Ornaments.sparkle(charm, UDim2.fromOffset(12, 16), UDim2.fromOffset(12, 12), Palette.Lantern, 3)
+	Ornaments.sparkle(charm, UDim2.fromOffset(56, 38), UDim2.fromOffset(10, 10), Palette.Lantern, 3)
 
 	panelTitle = Widgets.label(header, "", 28, {
-		Font = Widgets.TitleFont,
-		TextColor3 = Palette.Starlight,
+		TextColor3 = Palette.SignCream,
 		Position = UDim2.fromOffset(88, 4),
 		Size = UDim2.new(1, -230, 0, 30),
 		TextTruncate = Enum.TextTruncate.AtEnd,
 		ZIndex = 2,
 	})
+	Ornaments.letters(panelTitle, 1.5)
 	panelSubtitle = Widgets.label(header, "", 13, {
-		TextColor3 = Palette.Moonglow,
+		TextColor3 = Palette.Blush,
 		Position = UDim2.fromOffset(90, 32),
 		Size = UDim2.new(1, -230, 0, 16),
 		TextTruncate = Enum.TextTruncate.AtEnd,
@@ -1114,16 +1397,39 @@ local function buildWindow()
 
 	local tag = Widgets.label(header, ("%s %s"):format(Constants.EnchantedIcon, Constants.GameName), 13, {
 		Font = Widgets.HeadingFont,
-		TextColor3 = Palette.Twilight,
-		BackgroundColor3 = Palette.Starlight,
+		TextColor3 = Palette.Maroon,
+		BackgroundColor3 = Palette.Blush,
 		BackgroundTransparency = 0,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, -14, 0.5, 0),
-		Size = UDim2.fromOffset(140, 24),
+		Size = UDim2.fromOffset(184, 24),
 		ZIndex = 2,
 	})
+	tag.AnchorPoint = Vector2.new(1, 0.5)
+	tag.Position = UDim2.new(1, -60, 0.5, 0)
 	Widgets.corner(tag, 12)
+
+	-- A proper close button: big enough to hit with a thumb. Backspace and gamepad B
+	-- close the window too (see BakeryUI.open).
+	local close = Instance.new("TextButton")
+	close.Name = "Close"
+	close.AnchorPoint = Vector2.new(1, 0.5)
+	close.Position = UDim2.new(1, -8, 0.5, 0)
+	close.Size = UDim2.fromOffset(44, 40)
+	close.BackgroundColor3 = Palette.Rose
+	close.Font = Widgets.HeadingFont
+	close.TextSize = 20
+	close.TextColor3 = Palette.Butter
+	close.Text = "✕"
+	close.ZIndex = 3
+	Widgets.corner(close, 12)
+	Widgets.stroke(close, Palette.Lantern, 1.5)
+	close.Parent = header
+	close.Activated:Connect(function()
+		BakeryUI.close()
+	end)
+	closeButton = close
 
 	-- Sidebar of tabs with a gilt marker that slides to the selected one.
 	sidebar = Instance.new("ScrollingFrame")
@@ -1131,8 +1437,8 @@ local function buildWindow()
 	sidebar.BackgroundColor3 = Palette.Butter
 	sidebar.BackgroundTransparency = 0.3
 	sidebar.BorderSizePixel = 0
-	sidebar.Position = UDim2.fromOffset(8, 60)
-	sidebar.Size = UDim2.new(0, 168, 1, -68)
+	sidebar.Position = UDim2.fromOffset(8, 66)
+	sidebar.Size = UDim2.new(0, 168, 1, -74)
 	sidebar.CanvasSize = UDim2.new()
 	sidebar.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	sidebar.ScrollBarThickness = 0
@@ -1153,13 +1459,13 @@ local function buildWindow()
 		b.LayoutOrder = i
 		b.Text = ""
 		b.AutoButtonColor = false
-		b.BackgroundColor3 = Palette.Gingham
+		b.BackgroundColor3 = Palette.Butter
 		b.BackgroundTransparency = 1
-		b.Size = UDim2.new(1, 0, 0, 40)
+		b.Size = UDim2.new(1, 0, 0, 44)
 		Widgets.corner(b, 10)
 		local marker = Instance.new("Frame")
 		marker.Name = "Marker"
-		marker.BackgroundColor3 = Palette.Gilt
+		marker.BackgroundColor3 = Palette.Maroon
 		marker.BorderSizePixel = 0
 		marker.AnchorPoint = Vector2.new(0, 0.5)
 		marker.Position = UDim2.new(0, 0, 0.5, 0)
@@ -1170,7 +1476,7 @@ local function buildWindow()
 			Name = "Icon",
 			Font = Enum.Font.SourceSans,
 			TextXAlignment = Enum.TextXAlignment.Center,
-			Size = UDim2.fromOffset(40, 40),
+			Size = UDim2.fromOffset(40, 44),
 		})
 		Widgets.label(b, info.title, 15, {
 			Name = "Label",
@@ -1192,8 +1498,8 @@ local function buildWindow()
 	content.Name = "Content"
 	content.BackgroundTransparency = 1
 	content.BorderSizePixel = 0
-	content.Position = UDim2.fromOffset(184, 58)
-	content.Size = UDim2.new(1, -188, 1, -62)
+	content.Position = UDim2.fromOffset(184, 64)
+	content.Size = UDim2.new(1, -188, 1, -68)
 	content.CanvasSize = UDim2.new()
 	content.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	content.ScrollBarThickness = 6
@@ -1208,25 +1514,54 @@ local function buildWindow()
 	list.Parent = content
 
 	-- On narrow (phone) screens the sidebar shrinks to icons only.
+	-- On narrow (phone) screens the sidebar shrinks to icons only, and the title
+	-- bar drops its decorations so the title has room.
 	local function fit()
-		local narrow = panel.AbsoluteSize.X < 520
+		local narrow = panel.AbsoluteSize.X < 600
 		if narrow == compact and sidebar.Size.X.Offset ~= 0 then
 			return
 		end
 		compact = narrow
 		local width = if narrow then 56 else 168
-		sidebar.Size = UDim2.new(0, width, 1, -68)
-		content.Position = UDim2.fromOffset(width + 16, 58)
-		content.Size = UDim2.new(1, -(width + 20), 1, -62)
+		sidebar.Size = UDim2.new(0, width, 1, -74)
+		content.Position = UDim2.fromOffset(width + 16, 64)
+		content.Size = UDim2.new(1, -(width + 20), 1, -68)
 		for _, b in tabButtons do
 			local label = b:FindFirstChild("Label") :: TextLabel?
 			if label then
 				label.Visible = not narrow
 			end
 		end
+		for _, dot in dots do
+			dot.Visible = not narrow
+		end
+		tag.Visible = not narrow
+		local left = if narrow then 14 else 88
+		local right = if narrow then 60 else 254
+		panelTitle.TextSize = if narrow then 22 else 28
+		panelTitle.Position = UDim2.fromOffset(left, if narrow then 6 else 4)
+		panelTitle.Size = UDim2.new(1, -(left + right), 0, 30)
+		panelSubtitle.Position = UDim2.fromOffset(left + 2, 32)
+		panelSubtitle.Size = UDim2.new(1, -(left + right), 0, 16)
 	end
 	panel:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
 	fit()
+
+	-- Fit the window between the top of the screen and the dock, as big as 720x480.
+	local function fitWindow()
+		local screen = gui.AbsoluteSize
+		if screen.X <= 0 then
+			return
+		end
+		local dockSpace = 68
+		local w = math.min(720, math.floor(screen.X * 0.96))
+		local h = math.min(480, screen.Y - dockSpace - 12)
+		local top = math.max(6, math.floor((screen.Y - dockSpace - h) / 2))
+		panel.Size = UDim2.fromOffset(w, math.max(200, h))
+		panel.Position = UDim2.new(0.5, 0, 0, top)
+	end
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitWindow)
+	fitWindow()
 end
 
 -- Notifications slide in at the bottom-right and stack; a gilt bar shows time left.
@@ -1277,13 +1612,13 @@ local function pushNotification(_title: string, message: string, icon: string, d
 	slot.Parent = notifyStack
 
 	local card = Instance.new("Frame")
-	card.BackgroundColor3 = Palette.Twilight
-	card.BackgroundTransparency = 0.08
+	card.BackgroundColor3 = Palette.Maroon
+	card.BackgroundTransparency = 0.04
 	card.Size = UDim2.fromScale(1, 1)
 	card.Position = UDim2.fromScale(1.2, 0)
 	card.ClipsDescendants = true
 	Widgets.corner(card, 10)
-	Widgets.stroke(card, Palette.Gilt, 1.5)
+	Widgets.stroke(card, Palette.Lantern, 1.5)
 	card.Parent = slot
 
 	Widgets.label(card, icon, 20, {
@@ -1292,7 +1627,7 @@ local function pushNotification(_title: string, message: string, icon: string, d
 		Size = UDim2.fromOffset(36, 46),
 	}).TextYAlignment = Enum.TextYAlignment.Center
 	Widgets.label(card, message, 13, {
-		TextColor3 = Palette.Moonglow,
+		TextColor3 = Palette.SignCream,
 		Position = UDim2.fromOffset(38, 4),
 		Size = UDim2.new(1, -46, 1, -8),
 		TextYAlignment = Enum.TextYAlignment.Center,
@@ -1300,7 +1635,7 @@ local function pushNotification(_title: string, message: string, icon: string, d
 	})
 	local timer = Instance.new("Frame")
 	timer.BorderSizePixel = 0
-	timer.BackgroundColor3 = Palette.Gilt
+	timer.BackgroundColor3 = Palette.Lantern
 	timer.AnchorPoint = Vector2.new(0, 1)
 	timer.Position = UDim2.fromScale(0, 1)
 	timer.Size = UDim2.new(1, 0, 0, 2)
@@ -1346,6 +1681,8 @@ function BakeryUI.init(sendRequest: Request)
 	buildNotifications()
 	TreatBar.start(gui)
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+	-- Tabs that say "press E" switch to "press X" or "tap its bubble" with the input.
+	InputHints.changed:Connect(render)
 
 	-- Keep timers ticking while a timed tab is open, and the day clock running.
 	task.spawn(function()
@@ -1359,11 +1696,23 @@ function BakeryUI.init(sendRequest: Request)
 					then ("🌙 Night · shop opens in %s"):format(clock)
 					else ("☀️ Day · night in %s"):format(clock)
 			end
-			if currentPanel == "Oven" or currentPanel == "Garden" or currentPanel == "Pot" or currentPanel == "Market" then
-				render()
+			if currentPanel and state then
+				local key = watchKey
+				if serverNow() >= flipAt or (key and key() ~= lastKey) then
+					render()
+				else
+					for _, entry in liveTexts do
+						entry.label.Text = entry.text()
+					end
+				end
 			end
 		end
 	end)
+end
+
+-- The HUD column (glimmer, wishes, clock, travel), so the tutorial can keep clear of it.
+function BakeryUI.hud(): GuiObject
+	return hud
 end
 
 function BakeryUI.setState(snapshot: any)
@@ -1400,6 +1749,17 @@ function BakeryUI.open(panelId: string)
 	panelSubtitle.Text = SUBTITLES[panelId] or ""
 	if not wasOpen then
 		panel.Visible = true
+		-- Backspace or gamepad B closes the menu (not while typing in chat).
+		ContextActionService:BindActionAtPriority(CLOSE_ACTION, function(_, inputState: Enum.UserInputState)
+			if inputState ~= Enum.UserInputState.Begin then
+				return Enum.ContextActionResult.Pass
+			end
+			if UserInputService:GetFocusedTextBox() then
+				return Enum.ContextActionResult.Pass
+			end
+			BakeryUI.close()
+			return Enum.ContextActionResult.Sink
+		end, false, Enum.ContextActionPriority.High.Value, Enum.KeyCode.Backspace, Enum.KeyCode.ButtonB)
 		windowScale.Scale = 0.9
 		TweenService:Create(windowScale, TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
 	end
@@ -1408,6 +1768,22 @@ function BakeryUI.open(panelId: string)
 	end
 	moveMarker(panelId)
 	render()
+	-- On a gamepad, put the selection in the window so the D-pad can reach its buttons.
+	if InputHints.kind() == "Gamepad" then
+		local first: GuiObject = closeButton
+		local bestOrder = math.huge
+		for _, d in content:GetDescendants() do
+			if d:IsA("TextButton") and d.Selectable and d.Visible then
+				local row = d:FindFirstAncestorWhichIsA("Frame")
+				local holder = row and row.Parent
+				local order = if holder and holder:IsA("Frame") then holder.LayoutOrder else 0
+				if order < bestOrder then
+					first, bestOrder = d, order
+				end
+			end
+		end
+		GuiService.SelectedObject = first
+	end
 end
 
 function BakeryUI.openMarket(stallId: string?)
@@ -1419,6 +1795,12 @@ function BakeryUI.close()
 	currentPanel = nil
 	stationAnchor = nil
 	panel.Visible = false
+	moveMarker(nil)
+	local selected = GuiService.SelectedObject
+	if selected and selected:IsDescendantOf(panel) then
+		GuiService.SelectedObject = nil
+	end
+	ContextActionService:UnbindAction(CLOSE_ACTION)
 end
 
 -- Closes a station panel once you've walked away from that station.
@@ -1448,7 +1830,7 @@ function BakeryUI.toast(message: string)
 	if first and message:sub(1, first - 1) == Constants.EnchantedIcon then
 		icon = Constants.EnchantedIcon
 	end
-	BakeryUI.notify(Constants.GameName, message, icon)
+	BakeryUI.notify(Constants.GameName, InputHints.reword(message), icon)
 end
 
 return BakeryUI

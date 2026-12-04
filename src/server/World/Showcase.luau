@@ -11,6 +11,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Palette = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"):WaitForChild("Palette"))
+local Ornaments = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Ornaments"))
 local Build = require(script.Parent:WaitForChild("Build"))
 local TreatModels = require(script.Parent:WaitForChild("TreatModels"))
 
@@ -150,7 +151,7 @@ function Showcase.build(parent: Instance, origin: CFrame, index: number): Model
 	Build.quickKeys(prompt, "Open the shop window")
 
 	-- A little label on the base.
-	local tag = ghost(part(model, "Label", Vector3.new(2.4, 0.5, 0.05), at * CFrame.new(0, 0.75, -DEPTH / 2 - 0.08), Palette.Parchment, Enum.Material.SmoothPlastic))
+	local tag = ghost(part(model, "Label", Vector3.new(2.4, 0.5, 0.05), at * CFrame.new(0, 0.75, -DEPTH / 2 - 0.08), Palette.Maroon, Enum.Material.SmoothPlastic))
 	local gui = Instance.new("SurfaceGui")
 	gui.Face = Enum.NormalId.Front
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
@@ -160,9 +161,8 @@ function Showcase.build(parent: Instance, origin: CFrame, index: number): Model
 	label.Name = "CaseLabel"
 	label.BackgroundTransparency = 1
 	label.Size = UDim2.fromScale(1, 1)
-	label.Font = Enum.Font.Fondamento
 	label.TextScaled = true
-	label.TextColor3 = Palette.Ink
+	Ornaments.letters(label, 1)
 	label.Text = "Fresh treats"
 	label.Parent = gui
 

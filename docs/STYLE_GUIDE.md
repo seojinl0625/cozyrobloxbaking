@@ -1,9 +1,14 @@
-# Moonflour Hollow style guide
+# The Fairy Ring Bakery style guide
 
 Built from the two Pinterest moodboard images (a sage-and-cream cottage kitchen and a warm,
 wood-panelled bread shop at dusk), then pushed into a fairy tale. The feeling we want:
 **a storybook cottage at twilight, where the bread glows a little.** Warm and handmade first,
 magical second. Never neon-arcade, never shiny plastic, never busy.
+
+**Store art (Dec 2026):** the thumbnail and previews in `marketing/` set the look of the UI and
+every sign: **maroon, cloud-scalloped boards with cream serif lettering and a gold edge**, a
+crescent moon and sparkles above the words, gold leaf sprigs and a pink heart below, rose-pink
+and lantern-gold light, and pink gingham. When in doubt, match those images.
 
 ## 1. Colour palette
 
@@ -34,11 +39,22 @@ All colours live in `src/shared/Config/Palette.luau`. Use the names, not raw RGB
 | Rose / RoseDeep | 234, 172, 182 / 194, 108, 128 | Front door, flowers, toadstool caps |
 | Lavender | 184, 166, 218 | Wishing well glow, flowers, wish rows |
 | Toadstool | 198, 74, 66 | Big red mushroom caps (sparingly) |
-| Gilt | 214, 176, 100 | Storybook gold trim on all UI |
+| Gilt | 214, 176, 100 | Storybook gold trim on furniture and the register |
 | Starlight | 255, 226, 150 | Sparkles, fireflies, panel titles |
 | Moonglow | 232, 230, 255 | Silver glow, toast text |
-| Twilight / NightInk | 70, 64, 112 / 42, 40, 66 | Panel headers, toasts |
+| Twilight / NightInk | 70, 64, 112 / 42, 40, 66 | Night sky and dusk (UI moved to Maroon) |
 | Ink | 78, 58, 56 | All body text on parchment |
+
+**Signs and UI (from the store art)**
+
+| Name | RGB | Where |
+|---|---|---|
+| Maroon / MaroonDark | 122, 28, 48 / 82, 16, 30 | Sign boards, window title bar, dock, notifications / lettering outlines |
+| SignCream | 253, 239, 206 | Serif lettering on maroon |
+| Lantern | 242, 196, 110 | Gold sign edges, moons, sparkles, sprigs, UI outlines |
+| Blush | 250, 222, 220 | Window paper, HUD pills, prompts, tutorial card |
+| PinkHeart | 242, 150, 164 | The heart under sign text, HUD outline shimmer |
+| GinghamRose | 222, 140, 156 | Pink gingham (with Rose and Blush) |
 
 Rule of thumb: about 55% cream/parchment/wood, 20% greens, 15% thatch and stone,
 10% magic (rose, lavender, glow). Magic colours are accents: the more you use them, the less
@@ -97,22 +113,42 @@ magical they feel.
 
 ## 6. UI
 
-- **Panels:** Parchment background, Gilt outline (3px), 18px corners.
-- **Panel header:** Twilight band, title in **Fondamento** (storybook calligraphy) in Starlight.
+- **Panels:** Blush paper background, Lantern gold outline (3px), 18px corners.
+- **Panel header:** a Maroon band with a gold crescent moon and two sparkles, the title in
+  bold **Merriweather** (`Ornaments.LetterFace`) in SignCream with a MaroonDark outline, and a
+  strip of pink gingham underneath.
+- **Ornaments:** `src/shared/Ornaments.luau` draws the crescent, sparkles, leaf sprigs, heart
+  and gingham with plain Frames (fonts don't have ☾ or ✦), for UI and SurfaceGui signs alike.
+- **World signs:** `Build.storySign(board, faces, text)` turns any board into a store-art sign:
+  maroon with a gold rim, puffy scallops along the top and bottom, and a face from
+  `Ornaments.signFace` (moon and sparkles above, sprig · heart · sprig below; on long boards the
+  moon and heart sit at the ends). Used for the garden sign, Open/Closed board, cottage name
+  sign, signposts, market arch, market stalls and the Peddler's Cart. Small labels (showcase,
+  locked doors, price cards) use the same lettering and colours without the scallops.
 - **Cards:** Butter with a Parchment border. Magical things (ready treats, Enchanted goods,
   learned recipes) get a border in that treat's glow colour; wishes get Lavender.
 - **Buttons:** SageDark with Butter text in **Fredoka One**. Disabled buttons are Parchment
   with Walnut text.
 - **Body text:** Gotham Medium in Ink. Flavour lines in Source Sans Italic, Walnut.
 - **Window:** one storybook window with a tab sidebar (icon + name, icons only on phones),
-  a Twilight title bar with three dots (the rose one closes) and a name tag. Drag it by the
-  title bar. The layout borrows from WindUI's look; the code is our own.
-- **Notifications:** Twilight cards that slide in at the bottom-right and stack, with a Gilt
-  timer bar along the bottom.
-- **Popups:** a dimmed screen and a Parchment card with icon, Fondamento title and buttons.
-- **HUD:** Butter pills with Gilt borders for ✨ glimmer and 💌 wishes granted; a row of Sage
-  shortcut buttons with Gilt borders.
-- Fondamento is for titles only, never for small text.
+  a Maroon title bar with a moon and sparkles, a name tag and a big Rose ✕ close button. Backspace
+  and gamepad B close it too. It fits between the top of the screen and the dock. On phones
+  the dots and name tag hide and the title shrinks. Drag it by the title bar. The layout
+  borrows from WindUI's look; the code is our own.
+- **Rows:** title and subtitle wrap and the row grows to fit; on narrow rows the buttons drop
+  to their own line under the text. Buttons are at least 40px tall (small ones 44x40).
+- **Countdowns:** timers update their text in place; a tab is only rebuilt when a timer runs
+  out or something it shows changes, so buttons never jump under a finger.
+- **Instructions:** write "{e}" (press E / press X / tap its bubble) instead of "press E" in
+  client text, via client/InputHints, so it fits keyboard, gamepad and touch.
+- **Notifications:** Maroon cards with SignCream text that slide in at the bottom-right and
+  stack, with a Lantern timer bar along the bottom.
+- **Popups:** a dimmed screen and a Blush card with icon, Merriweather title and buttons.
+- **HUD:** a top-left column: Blush pills with Maroon text and a gold-to-pink outline for
+  ✨ glimmer and 💌 wishes granted, the day clock, and maroon Garden / Home / Market travel
+  buttons. The dock along the bottom is a row of Maroon buttons with Lantern rings; the open
+  menu's button turns Blush with a thicker ring and a gold pip under it.
+- Bold Merriweather is for titles and signs only, never for small text.
 - Icons: emoji placeholders for now. Replace with hand-drawn, watercolour-style icons later.
 - Keep screens calm: one panel at a time, short gentle tweens only.
 

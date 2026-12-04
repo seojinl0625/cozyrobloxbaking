@@ -16,6 +16,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Palette = require(Shared:WaitForChild("Config"):WaitForChild("Palette"))
+local Ornaments = require(Shared:WaitForChild("Ornaments"))
 local Ingredients = require(Shared:WaitForChild("Config"):WaitForChild("Ingredients"))
 local Constants = require(Shared:WaitForChild("Constants"))
 
@@ -53,7 +54,7 @@ local function wheel(parent: Instance, at: CFrame)
 end
 
 local function priceCard(parent: Instance, at: CFrame, ingredient: Ingredients.Ingredient)
-	local card = Build.ghost(Build.part(parent, "PriceCard", Vector3.new(1.5, 0.5, 0.05), at, Palette.Parchment, Enum.Material.SmoothPlastic))
+	local card = Build.ghost(Build.part(parent, "PriceCard", Vector3.new(1.5, 0.5, 0.05), at, Palette.Blush, Enum.Material.SmoothPlastic))
 	local gui = Instance.new("SurfaceGui")
 	gui.Face = Enum.NormalId.Back -- the +Z side, towards the room
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
@@ -63,9 +64,9 @@ local function priceCard(parent: Instance, at: CFrame, ingredient: Ingredients.I
 	local t = Instance.new("TextLabel")
 	t.BackgroundTransparency = 1
 	t.Size = UDim2.fromScale(1, 1)
-	t.Font = Enum.Font.FredokaOne
+	t.FontFace = Ornaments.LetterFace
 	t.TextScaled = true
-	t.TextColor3 = Palette.Ink
+	t.TextColor3 = Palette.Maroon
 	t.Text = ("%s %d%s"):format(ingredient.name, ingredient.price or 0, Constants.CurrencyIcon)
 	t.Parent = gui
 end
@@ -122,20 +123,7 @@ function PeddlerCart.build(parent: Instance, at: CFrame): Model
 	for _, x in { -1.6, 1.6 } do
 		Build.strand(model, "SignRope", (at * CFrame.new(x, roofY - 0.45, 2.62)).Position, (at * CFrame.new(x, roofY, 2.62)).Position, 0.06, Palette.Parchment)
 	end
-	local gui = Instance.new("SurfaceGui")
-	gui.Face = Enum.NormalId.Back
-	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	gui.PixelsPerStud = 40
-	gui.LightInfluence = 0.3
-	gui.Parent = board
-	local title = Instance.new("TextLabel")
-	title.BackgroundTransparency = 1
-	title.Size = UDim2.fromScale(1, 1)
-	title.Font = Enum.Font.Fondamento
-	title.TextScaled = true
-	title.TextColor3 = Palette.Butter
-	title.Text = "✿ Peddler's Cart ✿"
-	title.Parent = gui
+	Build.storySign(board, { Enum.NormalId.Back }, "Peddler's Cart", 60)
 	-- A little lantern on the front corner.
 	local lantern = Build.ball(model, "CartLantern", Vector3.new(0.6, 0.7, 0.6), at * CFrame.new(5.35, roofY - 1.1, 2.6), Palette.Bulb, Enum.Material.Neon)
 	Build.ghost(lantern)

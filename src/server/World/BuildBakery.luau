@@ -142,37 +142,6 @@ local function cashRegister(parent: Instance, at: CFrame)
 	return model
 end
 
-local function sign(target: BasePart, face: Enum.NormalId, title: string, lines: { string }, textColor: Color3)
-	local gui = Instance.new("SurfaceGui")
-	gui.Face = face
-	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	gui.PixelsPerStud = 40
-	gui.LightInfluence = 0.6
-	gui.Parent = target
-
-	local layout = Instance.new("UIListLayout")
-	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-	layout.VerticalAlignment = Enum.VerticalAlignment.Center
-	layout.Padding = UDim.new(0, 6)
-	layout.Parent = gui
-
-	local function label(text: string, size: number, font: Enum.Font)
-		local l = Instance.new("TextLabel")
-		l.BackgroundTransparency = 1
-		l.Size = UDim2.new(1, -20, 0, size + 8)
-		l.Font = font
-		l.TextSize = size
-		l.TextColor3 = textColor
-		l.Text = text
-		l.Parent = gui
-	end
-
-	label(title, 56, Enum.Font.Fondamento)
-	for _, line in lines do
-		label(line, 30, Enum.Font.Gotham)
-	end
-end
-
 local function bulb(parent: Instance, position: Vector3)
 	local b = part(parent, "Bulb", Vector3.new(0.7, 0.9, 0.7), CFrame.new(position), Palette.Bulb, Enum.Material.Neon)
 	b.Shape = Enum.PartType.Ball
@@ -360,7 +329,7 @@ local function buildGarden(bakery: Model, origin: Vector3, houseX: number, backZ
 
 	local post = part(bakery, "GardenSign", Vector3.new(4, 2.4, 0.4), CFrame.new(x0 + 2.5, 3.6, z1 + 0.4), Palette.Walnut, Enum.Material.Wood)
 	part(bakery, "SignPost", Vector3.new(0.5, 3, 0.5), CFrame.new(x0 + 2.5, 1.5, z1 + 0.4), Palette.Walnut, Enum.Material.Wood)
-	sign(post, Enum.NormalId.Back, "Garden", { "plant & harvest" }, Palette.Butter)
+	Build.storySign(post, { Enum.NormalId.Back }, "Garden")
 	Build.quickKey(station(post, "Garden", "Harvest ripe crops", Palette.Moonglow))
 end
 
@@ -371,23 +340,9 @@ local function openSign(bakery: Model, at: CFrame)
 		local leg = at * CFrame.new(0, 1.7, side * 0.45) * CFrame.Angles(math.rad(side * 12), 0, 0)
 		part(bakery, "BoardLeg", Vector3.new(2.6, 3.6, 0.15), leg, Palette.Walnut, Enum.Material.Wood)
 	end
-	local board = ghost(part(bakery, "OpenBoard", Vector3.new(2.2, 2.6, 0.1), at * CFrame.new(0, 2, 0.84) * CFrame.Angles(math.rad(12), 0, 0), Palette.Chalkboard, Enum.Material.Slate))
-	local gui = Instance.new("SurfaceGui")
-	gui.Face = Enum.NormalId.Back
-	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	gui.PixelsPerStud = 50
-	gui.LightInfluence = 0.2
-	gui.Parent = board
-	local label = Instance.new("TextLabel")
-	label.Name = "OpenSignText"
-	label.BackgroundTransparency = 1
-	label.Size = UDim2.fromScale(1, 1)
-	label.Font = Enum.Font.Fondamento
-	label.TextScaled = true
-	label.TextColor3 = Palette.Starlight
-	label.Text = "Open!"
-	label.Parent = gui
-	light(board, Palette.Starlight, 5, 0.4)
+	local board = ghost(part(bakery, "OpenBoard", Vector3.new(2.2, 2.6, 0.1), at * CFrame.new(0, 2, 0.84) * CFrame.Angles(math.rad(12), 0, 0), Palette.Maroon, Enum.Material.SmoothPlastic))
+	Build.storySign(board, { Enum.NormalId.Back }, "Open!", 60)[1].Name = "OpenSignText"
+	light(board, Palette.Lantern, 5, 0.4)
 end
 
 local function fireflies(bakery: Model)
@@ -667,21 +622,7 @@ local function ownerSign(bakery: Model, halfD: number)
 	for _, x in { -4.5, 4.5 } do
 		Build.strand(bakery, "SignChain", Vector3.new(x, WALL_HEIGHT + 2.9, halfD + 1.4), Vector3.new(x, WALL_HEIGHT + 4.2, halfD + 1.4), 0.15, Palette.Gilt, Enum.Material.Metal)
 	end
-	local gui = Instance.new("SurfaceGui")
-	gui.Face = Enum.NormalId.Back
-	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	gui.PixelsPerStud = 30
-	gui.LightInfluence = 0.3
-	gui.Parent = board
-	local label = Instance.new("TextLabel")
-	label.Name = "OwnerName"
-	label.BackgroundTransparency = 1
-	label.Size = UDim2.fromScale(1, 1)
-	label.Font = Enum.Font.Fondamento
-	label.TextScaled = true
-	label.TextColor3 = Palette.Starlight
-	label.Text = "An empty cottage"
-	label.Parent = gui
+	Build.storySign(board, { Enum.NormalId.Back }, "An empty cottage", 30)[1].Name = "OwnerName"
 end
 
 -- Builds one complete cottage (outside, log cabin inside, garden, well, spawn) around

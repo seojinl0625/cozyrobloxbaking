@@ -1,6 +1,6 @@
 --!strict
 return table.freeze({
-	GameName = "Moonflour Hollow", -- working title
+	GameName = "The Fairy Ring Bakery",
 	CurrencyName = "Glimmer",
 	CurrencyIcon = "✨",
 	EnchantedIcon = "💫",
@@ -8,7 +8,7 @@ return table.freeze({
 	-- A little something so the very first loaf can be baked right away.
 	StartingIngredients = { Flour = 4, Milk = 2 },
 	RemotesFolderName = "BakeryRemotes",
-	DataStoreName = "MoonflourHollow_v2", -- v2: ingredients and treats renamed
+	DataStoreName = "MoonflourHollow_v2", -- v2: ingredients and treats renamed. Keeps the old title so saves carry over
 	AutosaveSeconds = 60,
 	WishSlots = 3,
 	-- Every player owns one enchanted mixing pot (mix batter here first) and starts

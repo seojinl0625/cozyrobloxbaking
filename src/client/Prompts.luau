@@ -54,7 +54,7 @@ local function show(prompt: ProximityPrompt, inputType: Enum.ProximityPromptInpu
 	pill.Position = UDim2.new(0.5, 0, 0, stackY)
 	pill.Size = UDim2.fromOffset(0, 26)
 	pill.AutomaticSize = Enum.AutomaticSize.X
-	pill.BackgroundColor3 = Palette.Butter
+	pill.BackgroundColor3 = Palette.Blush
 	pill.BackgroundTransparency = 0.05
 	pill.Parent = billboard
 	billboard.Size = UDim2.fromOffset(190, 30 + stackY)
@@ -62,7 +62,7 @@ local function show(prompt: ProximityPrompt, inputType: Enum.ProximityPromptInpu
 	corner.CornerRadius = UDim.new(1, 0)
 	corner.Parent = pill
 	local stroke = Instance.new("UIStroke")
-	stroke.Color = Palette.Gilt
+	stroke.Color = Palette.Lantern
 	stroke.Thickness = 1.5
 	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	stroke.Parent = pill
@@ -80,10 +80,10 @@ local function show(prompt: ProximityPrompt, inputType: Enum.ProximityPromptInpu
 	key.LayoutOrder = 1
 	key.Size = UDim2.fromOffset(0, 20)
 	key.AutomaticSize = Enum.AutomaticSize.X
-	key.BackgroundColor3 = Palette.Twilight
+	key.BackgroundColor3 = Palette.Maroon
 	key.Font = Enum.Font.FredokaOne
 	key.TextSize = 13
-	key.TextColor3 = Palette.Starlight
+	key.TextColor3 = Palette.SignCream
 	key.Text = keyText(prompt, inputType)
 	key.Parent = pill
 	local keyCorner = Instance.new("UICorner")
@@ -116,8 +116,8 @@ local function show(prompt: ProximityPrompt, inputType: Enum.ProximityPromptInpu
 			end)
 		end),
 		prompt.Triggered:Connect(function()
-			pill.BackgroundColor3 = Palette.Starlight
-			TweenService:Create(pill, TweenInfo.new(0.25), { BackgroundColor3 = Palette.Butter }):Play()
+			pill.BackgroundColor3 = Palette.Lantern
+			TweenService:Create(pill, TweenInfo.new(0.25), { BackgroundColor3 = Palette.Blush }):Play()
 		end),
 	}
 
