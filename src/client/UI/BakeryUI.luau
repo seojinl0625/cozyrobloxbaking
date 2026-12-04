@@ -30,6 +30,7 @@ local Workers = require(Config:WaitForChild("Workers"))
 local Constants = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Constants"))
 
 local Widgets = require(script.Parent:WaitForChild("Widgets"))
+local Ornaments = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Ornaments"))
 local TreatBar = require(script.Parent.Parent:WaitForChild("TreatBar"))
 local InputHints = require(script.Parent.Parent:WaitForChild("InputHints"))
 
@@ -977,10 +978,10 @@ local SUBTITLES = {
 local function moveMarker(panelId: string?)
 	for id, b in dockButtons do
 		local selected = id == panelId
-		b.BackgroundColor3 = if selected then Palette.Butter else Palette.Sage
+		b.BackgroundColor3 = if selected then Palette.Blush else Palette.Maroon
 		local caption = b:FindFirstChild("Caption") :: TextLabel?
 		if caption then
-			caption.TextColor3 = if selected then Palette.Ink else Palette.Butter
+			caption.TextColor3 = if selected then Palette.Maroon else Palette.SignCream
 		end
 		local ring = b:FindFirstChild("Ring") :: UIStroke?
 		if ring then
@@ -1145,14 +1146,14 @@ local function buildTravel(parent: Frame)
 		b.Name = place.label
 		b.LayoutOrder = i
 		b.Size = UDim2.fromOffset(68, 40)
-		b.BackgroundColor3 = if i == 1 then Palette.Sage else Palette.Butter
+		b.BackgroundColor3 = Palette.Maroon
 		b.Font = Widgets.HeadingFont
 		b.TextSize = 13
-		b.TextColor3 = if i == 1 then Palette.Butter else Palette.Ink
+		b.TextColor3 = Palette.SignCream
 		b.Text = ""
 		b.AutoButtonColor = true
 		Widgets.corner(b, 12)
-		Widgets.gradientStroke(b, Palette.Gilt, Palette.Rose, 1.5)
+		Widgets.gradientStroke(b, Palette.Lantern, Palette.PinkHeart, 1.5)
 		-- Icon over its name, like the dock, so all three fit a phone's HUD.
 		Widgets.label(b, place.icon, 17, {
 			Name = "Icon",
@@ -1206,13 +1207,14 @@ local function buildHud()
 		frame.Name = name
 		frame.LayoutOrder = order
 		frame.Size = UDim2.fromOffset(width, 32)
-		frame.BackgroundColor3 = Palette.Butter
+		frame.BackgroundColor3 = Palette.Blush
 		Widgets.corner(frame, 16)
-		Widgets.gradientStroke(frame, Palette.Gilt, Palette.Rose, 1.5)
+		Widgets.gradientStroke(frame, Palette.Lantern, Palette.PinkHeart, 2)
 		frame.Parent = parent
 		return Widgets.label(frame, "...", 17, {
 			Size = UDim2.fromScale(1, 1),
 			Font = Widgets.HeadingFont,
+			TextColor3 = Palette.Maroon,
 			TextXAlignment = Enum.TextXAlignment.Center,
 			TextWrapped = false,
 		})
@@ -1252,7 +1254,7 @@ local function buildHud()
 		b.Name = info.id
 		b.LayoutOrder = i
 		b.Size = UDim2.fromOffset(46, 48)
-		b.BackgroundColor3 = Palette.Sage
+		b.BackgroundColor3 = Palette.Maroon
 		b.Text = ""
 		Widgets.corner(b, 12)
 		-- Icon on top, its name underneath so every button says what it does.
@@ -1268,13 +1270,13 @@ local function buildHud()
 			Size = UDim2.new(1, -4, 0, 12),
 			Position = UDim2.new(0, 2, 1, -16),
 			Font = Enum.Font.GothamBold,
-			TextColor3 = Palette.Butter,
+			TextColor3 = Palette.SignCream,
 			TextScaled = true,
 			TextXAlignment = Enum.TextXAlignment.Center,
 		})
 		local stroke = Instance.new("UIStroke")
 		stroke.Name = "Ring"
-		stroke.Color = Palette.Gilt
+		stroke.Color = Palette.Lantern
 		stroke.Thickness = 1.5
 		stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 		stroke.Parent = b
@@ -1284,7 +1286,7 @@ local function buildHud()
 		pip.AnchorPoint = Vector2.new(0.5, 0)
 		pip.Position = UDim2.new(0.5, 0, 1, 2)
 		pip.Size = UDim2.fromOffset(18, 4)
-		pip.BackgroundColor3 = Palette.Gilt
+		pip.BackgroundColor3 = Palette.Lantern
 		pip.BorderSizePixel = 0
 		pip.Visible = false
 		Widgets.corner(pip, 2)
@@ -1336,10 +1338,10 @@ local function buildWindow()
 	panel.AnchorPoint = Vector2.new(0.5, 0)
 	panel.Position = UDim2.new(0.5, 0, 0, 8)
 	panel.Size = UDim2.fromOffset(720, 480) -- fitted to the screen below (fitWindow)
-	panel.BackgroundColor3 = Palette.Parchment
+	panel.BackgroundColor3 = Palette.Blush
 	panel.Visible = false
 	Widgets.corner(panel, 18)
-	Widgets.stroke(panel, Palette.Gilt, 3)
+	Widgets.stroke(panel, Palette.Lantern, 3)
 	panel.Parent = gui
 	windowScale = Instance.new("UIScale")
 	windowScale.Parent = panel
@@ -1348,49 +1350,45 @@ local function buildWindow()
 	local header = Instance.new("Frame")
 	header.Name = "TitleBar"
 	header.Size = UDim2.new(1, 0, 0, 52)
-	header.BackgroundColor3 = Palette.Twilight
+	header.BackgroundColor3 = Palette.Maroon
 	header.Active = true
 	Widgets.corner(header, 18)
 	header.Parent = panel
 	-- Square off the bottom corners of the title bar.
 	local filler = Instance.new("Frame")
 	filler.BorderSizePixel = 0
-	filler.BackgroundColor3 = Palette.Twilight
+	filler.BackgroundColor3 = Palette.Maroon
 	filler.Position = UDim2.new(0, 0, 1, -18)
 	filler.Size = UDim2.new(1, 0, 0, 18)
 	filler.Parent = header
+	-- A strip of pink gingham under the title bar, like the tablecloths in the store art.
+	local gingham = Ornaments.gingham(panel, 4, 2, 184)
+	gingham.Position = UDim2.fromOffset(0, 52)
 	makeDraggable(header, panel)
 
+	-- A crescent moon and two sparkles, like the signs in the store art.
 	local dots: { GuiObject } = {}
-	for i, color in { Palette.Rose, Palette.Starlight, Palette.Sage } do
-		local dot = Instance.new("TextButton")
-		table.insert(dots, dot)
-		dot.Name = "Dot"
-		dot.Text = ""
-		dot.AutoButtonColor = i == 1
-		dot.BackgroundColor3 = color
-		dot.Size = UDim2.fromOffset(14, 14)
-		dot.AnchorPoint = Vector2.new(0, 0.5)
-		dot.Position = UDim2.new(0, 16 + (i - 1) * 22, 0.5, 0)
-		Widgets.corner(dot, 7)
-		dot.Parent = header
-		if i == 1 then
-			dot.Activated:Connect(function()
-				BakeryUI.close()
-			end)
-		end
-	end
+	local charm = Instance.new("Frame")
+	charm.Name = "Charm"
+	charm.BackgroundTransparency = 1
+	charm.Size = UDim2.fromOffset(72, 52)
+	charm.ZIndex = 2
+	charm.Parent = header
+	table.insert(dots, charm)
+	Ornaments.crescent(charm, UDim2.fromOffset(32, 26), UDim2.fromOffset(28, 28), Palette.Lantern, Palette.Maroon, 3)
+	Ornaments.sparkle(charm, UDim2.fromOffset(12, 16), UDim2.fromOffset(12, 12), Palette.Lantern, 3)
+	Ornaments.sparkle(charm, UDim2.fromOffset(56, 38), UDim2.fromOffset(10, 10), Palette.Lantern, 3)
 
 	panelTitle = Widgets.label(header, "", 28, {
-		Font = Widgets.TitleFont,
-		TextColor3 = Palette.Starlight,
+		TextColor3 = Palette.SignCream,
 		Position = UDim2.fromOffset(88, 4),
 		Size = UDim2.new(1, -230, 0, 30),
 		TextTruncate = Enum.TextTruncate.AtEnd,
 		ZIndex = 2,
 	})
+	Ornaments.letters(panelTitle, 1.5)
 	panelSubtitle = Widgets.label(header, "", 13, {
-		TextColor3 = Palette.Moonglow,
+		TextColor3 = Palette.Blush,
 		Position = UDim2.fromOffset(90, 32),
 		Size = UDim2.new(1, -230, 0, 16),
 		TextTruncate = Enum.TextTruncate.AtEnd,
@@ -1399,8 +1397,8 @@ local function buildWindow()
 
 	local tag = Widgets.label(header, ("%s %s"):format(Constants.EnchantedIcon, Constants.GameName), 13, {
 		Font = Widgets.HeadingFont,
-		TextColor3 = Palette.Twilight,
-		BackgroundColor3 = Palette.Starlight,
+		TextColor3 = Palette.Maroon,
+		BackgroundColor3 = Palette.Blush,
 		BackgroundTransparency = 0,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		AnchorPoint = Vector2.new(1, 0.5),
@@ -1426,7 +1424,7 @@ local function buildWindow()
 	close.Text = "✕"
 	close.ZIndex = 3
 	Widgets.corner(close, 12)
-	Widgets.stroke(close, Palette.Starlight, 1.5)
+	Widgets.stroke(close, Palette.Lantern, 1.5)
 	close.Parent = header
 	close.Activated:Connect(function()
 		BakeryUI.close()
@@ -1439,8 +1437,8 @@ local function buildWindow()
 	sidebar.BackgroundColor3 = Palette.Butter
 	sidebar.BackgroundTransparency = 0.3
 	sidebar.BorderSizePixel = 0
-	sidebar.Position = UDim2.fromOffset(8, 60)
-	sidebar.Size = UDim2.new(0, 168, 1, -68)
+	sidebar.Position = UDim2.fromOffset(8, 66)
+	sidebar.Size = UDim2.new(0, 168, 1, -74)
 	sidebar.CanvasSize = UDim2.new()
 	sidebar.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	sidebar.ScrollBarThickness = 0
@@ -1461,13 +1459,13 @@ local function buildWindow()
 		b.LayoutOrder = i
 		b.Text = ""
 		b.AutoButtonColor = false
-		b.BackgroundColor3 = Palette.Gingham
+		b.BackgroundColor3 = Palette.Butter
 		b.BackgroundTransparency = 1
 		b.Size = UDim2.new(1, 0, 0, 44)
 		Widgets.corner(b, 10)
 		local marker = Instance.new("Frame")
 		marker.Name = "Marker"
-		marker.BackgroundColor3 = Palette.Gilt
+		marker.BackgroundColor3 = Palette.Maroon
 		marker.BorderSizePixel = 0
 		marker.AnchorPoint = Vector2.new(0, 0.5)
 		marker.Position = UDim2.new(0, 0, 0.5, 0)
@@ -1500,8 +1498,8 @@ local function buildWindow()
 	content.Name = "Content"
 	content.BackgroundTransparency = 1
 	content.BorderSizePixel = 0
-	content.Position = UDim2.fromOffset(184, 58)
-	content.Size = UDim2.new(1, -188, 1, -62)
+	content.Position = UDim2.fromOffset(184, 64)
+	content.Size = UDim2.new(1, -188, 1, -68)
 	content.CanvasSize = UDim2.new()
 	content.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	content.ScrollBarThickness = 6
@@ -1525,9 +1523,9 @@ local function buildWindow()
 		end
 		compact = narrow
 		local width = if narrow then 56 else 168
-		sidebar.Size = UDim2.new(0, width, 1, -68)
-		content.Position = UDim2.fromOffset(width + 16, 58)
-		content.Size = UDim2.new(1, -(width + 20), 1, -62)
+		sidebar.Size = UDim2.new(0, width, 1, -74)
+		content.Position = UDim2.fromOffset(width + 16, 64)
+		content.Size = UDim2.new(1, -(width + 20), 1, -68)
 		for _, b in tabButtons do
 			local label = b:FindFirstChild("Label") :: TextLabel?
 			if label then
@@ -1614,13 +1612,13 @@ local function pushNotification(_title: string, message: string, icon: string, d
 	slot.Parent = notifyStack
 
 	local card = Instance.new("Frame")
-	card.BackgroundColor3 = Palette.Twilight
-	card.BackgroundTransparency = 0.08
+	card.BackgroundColor3 = Palette.Maroon
+	card.BackgroundTransparency = 0.04
 	card.Size = UDim2.fromScale(1, 1)
 	card.Position = UDim2.fromScale(1.2, 0)
 	card.ClipsDescendants = true
 	Widgets.corner(card, 10)
-	Widgets.stroke(card, Palette.Gilt, 1.5)
+	Widgets.stroke(card, Palette.Lantern, 1.5)
 	card.Parent = slot
 
 	Widgets.label(card, icon, 20, {
@@ -1629,7 +1627,7 @@ local function pushNotification(_title: string, message: string, icon: string, d
 		Size = UDim2.fromOffset(36, 46),
 	}).TextYAlignment = Enum.TextYAlignment.Center
 	Widgets.label(card, message, 13, {
-		TextColor3 = Palette.Moonglow,
+		TextColor3 = Palette.SignCream,
 		Position = UDim2.fromOffset(38, 4),
 		Size = UDim2.new(1, -46, 1, -8),
 		TextYAlignment = Enum.TextYAlignment.Center,
@@ -1637,7 +1635,7 @@ local function pushNotification(_title: string, message: string, icon: string, d
 	})
 	local timer = Instance.new("Frame")
 	timer.BorderSizePixel = 0
-	timer.BackgroundColor3 = Palette.Gilt
+	timer.BackgroundColor3 = Palette.Lantern
 	timer.AnchorPoint = Vector2.new(0, 1)
 	timer.Position = UDim2.fromScale(0, 1)
 	timer.Size = UDim2.new(1, 0, 0, 2)

@@ -220,13 +220,13 @@ local function build(parent: ScreenGui)
 	frame.Name = "Tutorial"
 	frame.AutomaticSize = Enum.AutomaticSize.Y -- grows when the text wraps onto more lines
 	frame.Size = UDim2.fromOffset(CARD_WIDTH, 0)
-	frame.BackgroundColor3 = Palette.Parchment
+	frame.BackgroundColor3 = Palette.Blush
 	frame.BackgroundTransparency = 0.04
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0, 12)
 	corner.Parent = frame
 	local stroke = Instance.new("UIStroke")
-	stroke.Color = Palette.Gilt
+	stroke.Color = Palette.Lantern
 	stroke.Thickness = 2
 	stroke.Parent = frame
 	local padding = Instance.new("UIPadding")
@@ -237,12 +237,12 @@ local function build(parent: ScreenGui)
 	padding.Parent = frame
 
 	local stepText = Instance.new("TextLabel")
-	stepText.BackgroundColor3 = Palette.Twilight
+	stepText.BackgroundColor3 = Palette.Maroon
 	stepText.Position = UDim2.fromOffset(0, 4)
 	stepText.Size = UDim2.fromOffset(36, 28)
 	stepText.Font = Enum.Font.FredokaOne
 	stepText.TextSize = 14
-	stepText.TextColor3 = Palette.Starlight
+	stepText.TextColor3 = Palette.SignCream
 	stepText.Parent = frame
 	local stepCorner = Instance.new("UICorner")
 	stepCorner.CornerRadius = UDim.new(1, 0)

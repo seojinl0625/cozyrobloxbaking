@@ -311,22 +311,7 @@ end
 function Village.signpost(parent: Instance, base: Vector3, facing: Vector3, text: string)
 	cylinder(parent, "SignPost", 7, 0.5, base + Vector3.new(0, 3.5, 0), Palette.Walnut, Enum.Material.Wood)
 	local board = part(parent, "ArrowSign", Vector3.new(6, 1.4, 0.3), CFrame.lookAt(base + Vector3.new(0, 6, 0), base + Vector3.new(0, 6, 0) + Vector3.new(facing.Z, 0, -facing.X)) * CFrame.new(2.6, 0, 0), Palette.Oak, Enum.Material.Wood)
-	for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
-		local gui = Instance.new("SurfaceGui")
-		gui.Face = face
-		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-		gui.PixelsPerStud = 40
-		gui.LightInfluence = 0.5
-		gui.Parent = board
-		local label = Instance.new("TextLabel")
-		label.BackgroundTransparency = 1
-		label.Size = UDim2.fromScale(1, 1)
-		label.Font = Enum.Font.Fondamento
-		label.TextScaled = true
-		label.TextColor3 = Palette.Walnut
-		label.Text = text
-		label.Parent = gui
-	end
+	Build.storySign(board, { Enum.NormalId.Front, Enum.NormalId.Back }, text, 40)
 end
 
 local function crate(parent: Instance, cframe: CFrame, fruit: Color3)
@@ -428,20 +413,7 @@ local function stall(parent: Instance, cframe: CFrame, info: { name: string, str
 	end
 	-- Name board over the stall.
 	local board = part(parent, "StallSign", Vector3.new(5, 1.3, 0.2), cframe * CFrame.new(0, 9.8, -1.7), Palette.Walnut, Enum.Material.Wood)
-	local gui = Instance.new("SurfaceGui")
-	gui.Face = Enum.NormalId.Front
-	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	gui.PixelsPerStud = 40
-	gui.LightInfluence = 0.4
-	gui.Parent = board
-	local label = Instance.new("TextLabel")
-	label.BackgroundTransparency = 1
-	label.Size = UDim2.fromScale(1, 1)
-	label.Font = Enum.Font.Fondamento
-	label.TextScaled = true
-	label.TextColor3 = Palette.Starlight
-	label.Text = info.name
-	label.Parent = gui
+	Build.storySign(board, { Enum.NormalId.Front }, info.name, 40)
 end
 
 -- The town market: a round cobbled square with the wishing well in the middle, six
@@ -514,22 +486,7 @@ function Village.market(parent: Instance, centre: Vector3, entrance: Vector3)
 		Village.flowerPatch(folder, gate + side * 9.5 * s, 3, 3, s)
 	end
 	local arch = part(folder, "ArchSign", Vector3.new(16, 2.4, 0.5), CFrame.lookAt(gate + Vector3.new(0, 12.5, 0), gate + Vector3.new(0, 12.5, 0) + entrance), Palette.Oak, Enum.Material.Wood)
-	for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
-		local gui = Instance.new("SurfaceGui")
-		gui.Face = face
-		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-		gui.PixelsPerStud = 30
-		gui.LightInfluence = 0.3
-		gui.Parent = arch
-		local label = Instance.new("TextLabel")
-		label.BackgroundTransparency = 1
-		label.Size = UDim2.fromScale(1, 1)
-		label.Font = Enum.Font.Fondamento
-		label.TextScaled = true
-		label.TextColor3 = Palette.Starlight
-		label.Text = "Town Market"
-		label.Parent = gui
-	end
+	Build.storySign(arch, { Enum.NormalId.Front, Enum.NormalId.Back }, "Town Market", 30)
 	Village.bunting(folder, gate + side * 7 + Vector3.new(0, 12, 0), gate - side * 7 + Vector3.new(0, 12, 0), 1)
 end
 

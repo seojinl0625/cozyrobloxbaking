@@ -11,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Palette = require(Shared:WaitForChild("Config"):WaitForChild("Palette"))
+local Ornaments = require(Shared:WaitForChild("Ornaments"))
 local Shop = require(Shared:WaitForChild("Config"):WaitForChild("Shop"))
 local Constants = require(Shared:WaitForChild("Constants"))
 
@@ -86,9 +87,8 @@ local function lockedDoor(parent: Instance, id: string, cframe: CFrame, width: n
 		label.AnchorPoint = Vector2.new(0.5, 0.5)
 		label.Position = UDim2.fromScale(0.5, 0.45)
 		label.Size = UDim2.fromScale(0.9, 0.3)
-		label.Font = Enum.Font.Fondamento
 		label.TextScaled = true
-		label.TextColor3 = Palette.Starlight
+		Ornaments.letters(label, 2)
 		label.Text = ("🔒 %s\n%d %s"):format(if item then item.name else id, if item then item.price else 0, Constants.CurrencyIcon)
 		label.Parent = gui
 	end

@@ -53,6 +53,15 @@ local Palette = {
 	Twilight = Color3.fromRGB(70, 64, 112), -- dusk sky, wish letters, toasts
 	NightInk = Color3.fromRGB(42, 40, 66),
 
+	-- Storybook signs and UI (from the store art in marketing/)
+	Maroon = Color3.fromRGB(122, 28, 48), -- sign boards, title bars, dock
+	MaroonDark = Color3.fromRGB(82, 16, 30), -- lettering outlines, shadows
+	SignCream = Color3.fromRGB(253, 239, 206), -- serif lettering on maroon
+	Lantern = Color3.fromRGB(242, 196, 110), -- sign gold edges, moons, sprigs
+	Blush = Color3.fromRGB(250, 222, 220), -- UI paper, pink gingham light
+	PinkHeart = Color3.fromRGB(242, 150, 164), -- the little heart under sign text
+	GinghamRose = Color3.fromRGB(222, 140, 156), -- pink gingham dark squares
+
 	-- Chalkboards and text
 	Chalkboard = Color3.fromRGB(46, 50, 46),
 	Chalk = Color3.fromRGB(244, 238, 228),

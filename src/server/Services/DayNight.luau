@@ -78,7 +78,7 @@ local function updateOpenSigns()
 	for _, d in Workspace:GetDescendants() do
 		if d:IsA("TextLabel") and d.Name == "OpenSignText" then
 			d.Text = if night then "Closed\nfor the night" else "Open!"
-			d.TextColor3 = if night then Color3.fromRGB(200, 190, 255) else Color3.fromRGB(255, 236, 190)
+			d.TextColor3 = if night then Color3.fromRGB(220, 210, 255) else Color3.fromRGB(253, 239, 206) -- moonlit lilac / sign cream
 		end
 	end
 end

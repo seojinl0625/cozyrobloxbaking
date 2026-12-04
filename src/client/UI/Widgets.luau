@@ -7,7 +7,7 @@ local Palette = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("C
 
 local Widgets = {}
 
-Widgets.TitleFont = Enum.Font.Fondamento -- storybook titles only, never small text
+Widgets.TitleFont = Enum.Font.Merriweather -- titles (bold via Ornaments.LetterFace), never small text
 Widgets.HeadingFont = Enum.Font.FredokaOne
 Widgets.BodyFont = Enum.Font.GothamMedium
 

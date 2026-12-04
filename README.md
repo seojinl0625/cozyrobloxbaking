@@ -1,5 +1,7 @@
 # The Fairy Ring Bakery
 
+Store art (thumbnail and three previews) is in [`marketing/`](marketing/); the UI and signs follow its look (see docs/STYLE_GUIDE.md).
+
 A cozy, fairy-tale Roblox baking game. Run a storybook bakery cottage at the edge of an
 enchanted wood: grow magical ingredients, bake glowing treats, and grant the wishes of the
 folk who live in the wood. See [docs/CONCEPT.md](docs/CONCEPT.md) for the full concept and
