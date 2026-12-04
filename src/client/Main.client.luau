@@ -25,6 +25,7 @@ local ANNOUNCE = {
 	BuyUpgrade = true,
 	GrantWish = true,
 	BuyMarket = true,
+	FillPot = true, -- says what was still missing
 }
 
 local function request(action: string, a: any?, b: any?)

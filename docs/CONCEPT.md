@@ -1,4 +1,4 @@
-# Moonflour Hollow: game concept
+# The Fairy Ring Bakery: game concept
 
 *Working title.* A storybook bakery cottage at the edge of an enchanted wood, open at
 twilight. You grow magical ingredients, bake glowing treats, and grant the wishes of the

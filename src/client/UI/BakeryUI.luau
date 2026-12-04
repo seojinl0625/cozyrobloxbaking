@@ -300,27 +300,65 @@ local function firstFreeOven(): number?
 	return nil
 end
 
--- The mixing pot: 1) choose a recipe, 2) drop each ingredient in, 3) mix.
+-- A 3D picture of an ingredient: its little model (published by the server in
+-- ReplicatedStorage.IngredientPreviews) in a ViewportFrame, or its emoji until then.
+local previewFolder: Instance? = nil
+local function ingredientPicture(parent: Instance, ingredientId: string, size: number): GuiObject
+	local ingredient = Ingredients.ById[ingredientId]
+	local folder = previewFolder or ReplicatedStorage:FindFirstChild("IngredientPreviews")
+	previewFolder = folder
+	local source = if folder then folder:FindFirstChild(ingredientId) else nil
+	if not source or not source:IsA("Model") then
+		return Widgets.label(parent, if ingredient then ingredient.icon else "?", math.floor(size * 0.55), {
+			Name = "Picture",
+			Size = UDim2.fromOffset(size, size),
+			Font = Enum.Font.SourceSans,
+			TextXAlignment = Enum.TextXAlignment.Center,
+		})
+	end
+	local view = Instance.new("ViewportFrame")
+	view.Name = "Picture"
+	view.Size = UDim2.fromOffset(size, size)
+	view.BackgroundColor3 = Palette.Cream
+	view.Ambient = Color3.fromRGB(200, 190, 170)
+	view.LightColor = Color3.fromRGB(255, 240, 214)
+	view.LightDirection = Vector3.new(-0.4, -1, 0.6)
+	Widgets.corner(view, 12)
+	local model = source:Clone() :: Model
+	model.Parent = view
+	local box, extents = model:GetBoundingBox()
+	local camera = Instance.new("Camera")
+	camera.FieldOfView = 30
+	local radius = extents.Magnitude / 2
+	local distance = radius / math.tan(math.rad(camera.FieldOfView / 2)) * 1.05
+	-- The labelled front faces -Z; look at it from a little above and to one side.
+	local direction = Vector3.new(0.45, 0.5, -1).Unit
+	camera.CFrame = CFrame.lookAt(box.Position + direction * distance, box.Position)
+	camera.Parent = view
+	view.CurrentCamera = camera
+	view.Parent = parent
+	return view
+end
+
+-- The mixing pot's recipe screen: choose a recipe, see each ingredient as a 3D
+-- picture with how many it needs and how many are in the pantry, add them (all at
+-- once for one batch, or one at a time, with undo), then Mix batter and Bake batch.
 function renderers.Pot()
 	local data = state.data
 	local pot = data.pot
 	local potBusy = pot.recipeId ~= nil
-	potRow(0, firstFreeOven())
+	local freeOven = firstFreeOven()
+	potRow(0, freeOven)
 	local order = 1
-	if potBusy then
-		note(order, "Pour this batter into an oven before starting the next one.")
-		order += 1
-	end
 
-	-- 1. The recipe toggle: one button per learned recipe.
-	heading(order, "1. Choose what to make")
+	heading(order, "Choose a recipe")
 	order += 1
 	local strip = Instance.new("ScrollingFrame")
 	strip.Name = "RecipeStrip"
 	strip.LayoutOrder = order
 	strip.BackgroundTransparency = 1
 	strip.BorderSizePixel = 0
-	strip.Size = UDim2.new(1, -16, 0, 76)
+	strip.Size = UDim2.new(1, -16, 0, 80)
 	strip.ScrollingDirection = Enum.ScrollingDirection.X
 	strip.AutomaticCanvasSize = Enum.AutomaticSize.X
 	strip.CanvasSize = UDim2.new()
@@ -339,7 +377,7 @@ function renderers.Pot()
 			b.LayoutOrder = i
 			b.AutoButtonColor = not potBusy
 			b.Text = ""
-			b.Size = UDim2.fromOffset(88, 68)
+			b.Size = UDim2.fromOffset(88, 72)
 			b.BackgroundColor3 = if chosen then Palette.Butter else Palette.Cream
 			Widgets.corner(b, 12)
 			Widgets.stroke(b, if chosen then recipe.glow else Palette.Parchment, if chosen then 3 else 1.5)
@@ -353,8 +391,8 @@ function renderers.Pot()
 				Font = Widgets.HeadingFont,
 				TextXAlignment = Enum.TextXAlignment.Center,
 				TextWrapped = true,
-				Position = UDim2.fromOffset(3, 32),
-				Size = UDim2.new(1, -6, 0, 32),
+				Position = UDim2.fromOffset(3, 34),
+				Size = UDim2.new(1, -6, 0, 34),
 			})
 			if not potBusy and not chosen then
 				b.Activated:Connect(function()
@@ -369,70 +407,166 @@ function renderers.Pot()
 		note(order, "Tap a recipe above to see what goes in it.")
 		order += 1
 	else
-		-- 2. Drop each ingredient into the pot.
-		heading(order, ("2. Drop the %s ingredients into the pot"):format(recipe.name))
+		local bakeTime = formatTime(Upgrades.bakeSeconds(recipe.bakeSeconds, data.upgrades))
+		Widgets.row(
+			content,
+			order,
+			recipe.icon,
+			recipe.name,
+			("One batch  ·  mixes in %s, bakes in %s  ·  sells for %d %s"):format(formatTime(Constants.MixSeconds), bakeTime, recipe.sellPrice, CURRENCY),
+			nil,
+			false,
+			nil,
+			recipe.glow
+		)
 		order += 1
+
+		-- One card per ingredient: picture, name, how many are in the pot out of how
+		-- many it needs, pantry stock, and Add 1 / undo.
 		local added = (not potBusy and pot.added) or {}
 		local complete = true
-		for _, ingredient in Ingredients.List do
+		local canAddAny = false
+		local missingText = {}
+		local grid = Instance.new("Frame")
+		grid.Name = "Ingredients"
+		grid.LayoutOrder = order
+		grid.BackgroundTransparency = 1
+		grid.Size = UDim2.new(1, -8, 0, 0)
+		grid.AutomaticSize = Enum.AutomaticSize.Y
+		grid.Parent = content
+		local gridLayout = Instance.new("UIGridLayout")
+		gridLayout.CellSize = UDim2.fromOffset(136, 196)
+		gridLayout.CellPadding = UDim2.fromOffset(8, 8)
+		gridLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+		gridLayout.SortOrder = Enum.SortOrder.LayoutOrder
+		gridLayout.Parent = grid
+		order += 1
+
+		for i, ingredient in Ingredients.List do
 			local needed = recipe.ingredients[ingredient.id]
-			if needed then
-				local inPot = added[ingredient.id] or 0
-				local have = data.ingredients[ingredient.id] or 0
-				if inPot < needed then
-					complete = false
-				end
-				local done = inPot >= needed
-				local row = Widgets.row(
-					content,
-					order,
-					ingredient.icon,
-					("%s  %d/%d"):format(ingredient.name, inPot, needed),
-					if done then "In the pot ✓" else ("You have %d%s"):format(have, if have == 0 then (if ingredient.source == "Garden" then "  ·  grow it in the garden" else "  ·  buy it at the peddler's cart") else ""),
-					if done then "Added" else "Drop in",
-					not potBusy and not done and have > 0,
-					function()
-						request("DropIngredient", ingredient.id)
-					end,
-					if done then Palette.Sage else nil
-				)
-				if inPot > 0 and not potBusy then
-					smallButton(row, "↩", true, function()
-						request("TakeFromPot", ingredient.id)
-					end)
-				end
-				order += 1
+			if not needed then
+				continue
 			end
+			local inPot = if potBusy then needed else added[ingredient.id] or 0
+			local have = data.ingredients[ingredient.id] or 0
+			local done = inPot >= needed
+			if not done then
+				complete = false
+				if have > 0 then
+					canAddAny = true
+				end
+				if have < needed - inPot then
+					table.insert(missingText, ("%d %s"):format(needed - inPot - have, ingredient.name))
+				end
+			end
+
+			local card = Instance.new("Frame")
+			card.Name = ingredient.id
+			card.LayoutOrder = i
+			card.BackgroundColor3 = Palette.Butter
+			Widgets.corner(card, 12)
+			Widgets.stroke(card, if done then Palette.Sage else Palette.Parchment, if done then 3 else 2)
+			card.Parent = grid
+
+			local picture = ingredientPicture(card, ingredient.id, 72)
+			picture.AnchorPoint = Vector2.new(0.5, 0)
+			picture.Position = UDim2.new(0.5, 0, 0, 8)
+			Widgets.label(card, ingredient.name, 14, {
+				Font = Widgets.HeadingFont,
+				TextXAlignment = Enum.TextXAlignment.Center,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+				TextWrapped = false,
+				Position = UDim2.fromOffset(4, 84),
+				Size = UDim2.new(1, -8, 0, 18),
+			})
+			Widgets.label(card, if potBusy then "Mixed ✓" elseif done then ("%d/%d in the pot ✓"):format(inPot, needed) else ("%d/%d in the pot"):format(inPot, needed), 13, {
+				Name = "Count",
+				Font = Enum.Font.GothamBold,
+				TextColor3 = if done then Palette.SageDark else Palette.Ink,
+				TextXAlignment = Enum.TextXAlignment.Center,
+				Position = UDim2.fromOffset(4, 104),
+				Size = UDim2.new(1, -8, 0, 16),
+			})
+			Widgets.label(card, if have == 0 and not done then (if ingredient.source == "Garden" then "Pantry: 0 · grow more" else "Pantry: 0 · buy more") else ("Pantry: %d"):format(have), 12, {
+				Name = "Stock",
+				TextColor3 = if have == 0 and not done then Palette.Rose else Palette.Walnut,
+				TextXAlignment = Enum.TextXAlignment.Center,
+				Position = UDim2.fromOffset(4, 122),
+				Size = UDim2.new(1, -8, 0, 16),
+			})
+			local undo = Widgets.button(card, "↩", not potBusy and inPot > 0, function()
+				request("TakeFromPot", ingredient.id)
+			end)
+			undo.Size = UDim2.fromOffset(40, Widgets.ButtonHeight)
+			undo.Position = UDim2.new(0, 6, 1, -46)
+			local addOne = Widgets.button(card, if done then "Added" else "Add 1", not potBusy and not done and have > 0, function()
+				request("DropIngredient", ingredient.id)
+			end)
+			addOne.Size = UDim2.new(1, -58, 0, Widgets.ButtonHeight)
+			addOne.Position = UDim2.new(0, 52, 1, -46)
 		end
 
-		-- 3. Mix.
-		heading(order, "3. Stir it all together")
-		order += 1
+		-- The three steps as one row of big buttons: Add all, Mix batter, Bake batch.
 		local size = Upgrades.potBatches(data.upgrades)
 		local extra = size - 1
 		for id, needed in recipe.ingredients do
 			extra = math.min(extra, (data.ingredients[id] or 0) // needed)
 		end
 		local batches = 1 + math.max(0, extra)
-		Widgets.row(
-			content,
-			order,
-			"🥄",
-			if complete then "Everything's in!" else "Not everything is in yet",
-			if size > 1
-				then ("Mixes %d batch%s (extra batches come from your pantry). Bakes in %s."):format(batches, if batches == 1 then "" else "es", formatTime(Upgrades.bakeSeconds(recipe.bakeSeconds, data.upgrades)))
-				else ("Bakes in %s."):format(formatTime(Upgrades.bakeSeconds(recipe.bakeSeconds, data.upgrades))),
-			if batches > 1 then ("Mix ×%d"):format(batches) else "Mix",
-			complete and not potBusy,
-			function()
+		local ready = potBusy and (pot.readyAt or 0) <= serverNow()
+
+		local bar = Instance.new("Frame")
+		bar.Name = "Steps"
+		bar.LayoutOrder = order
+		bar.BackgroundTransparency = 1
+		bar.Size = UDim2.new(1, -8, 0, 0)
+		bar.AutomaticSize = Enum.AutomaticSize.Y
+		bar.Parent = content
+		local barLayout = Instance.new("UIListLayout")
+		barLayout.FillDirection = Enum.FillDirection.Horizontal
+		barLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+		barLayout.SortOrder = Enum.SortOrder.LayoutOrder
+		barLayout.Padding = UDim.new(0, 8)
+		barLayout.Wraps = true
+		barLayout.Parent = bar
+		order += 1
+		local steps = {
+			{ text = "Add all", enabled = not potBusy and not complete and canAddAny, go = function()
+				request("FillPot")
+			end },
+			{ text = if batches > 1 and complete then ("Mix batter ×%d"):format(batches) else "Mix batter", enabled = not potBusy and complete, go = function()
 				request("MixPot", batches)
-			end,
-			if complete then recipe.glow else nil
-		)
+			end },
+			{ text = "Bake batch", enabled = ready and freeOven ~= nil, go = function()
+				request("StartBake", freeOven)
+			end },
+		}
+		for i, step in steps do
+			local b = Widgets.button(bar, ("%d. %s"):format(i, step.text), step.enabled, step.go)
+			b.LayoutOrder = i
+			b.Size = UDim2.fromOffset(136, 44)
+		end
+
+		-- One line saying what happens next.
+		local nextStep
+		if potBusy and not ready then
+			nextStep = "The spoon is stirring. Bake batch lights up when the batter is ready."
+		elseif ready and not freeOven then
+			nextStep = "Every oven is busy. Collect a bake first, then Bake batch."
+		elseif ready then
+			nextStep = "The batter is ready: press Bake batch to pour it into a clay oven."
+		elseif complete then
+			nextStep = if size > 1
+				then ("Everything's in! Mix batter mixes %d batch%s (extra batches come straight from your pantry)."):format(batches, if batches == 1 then "" else "es")
+				else "Everything's in! Press Mix batter."
+		elseif #missingText > 0 then
+			nextStep = ("Not enough in the pantry: still need %s. Basics come from the peddler's cart; the magic grows in the garden."):format(table.concat(missingText, ", "))
+		else
+			nextStep = "Press Add all to put in one batch, or Add 1 at a time."
+		end
+		note(order, nextStep)
 		order += 1
 	end
-	note(order, "Basics come from the peddler's cart; the magic grows in the garden.")
-	order += 1
 	expandRow(order, "PotSize", ("More mixing space: your pot holds %d batch%s"):format(Upgrades.potBatches(data.upgrades), if Upgrades.potBatches(data.upgrades) == 1 then "" else "es"))
 end
 
@@ -1271,7 +1405,7 @@ local function buildWindow()
 		TextXAlignment = Enum.TextXAlignment.Center,
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, -14, 0.5, 0),
-		Size = UDim2.fromOffset(140, 24),
+		Size = UDim2.fromOffset(184, 24),
 		ZIndex = 2,
 	})
 	tag.AnchorPoint = Vector2.new(1, 0.5)
@@ -1405,7 +1539,7 @@ local function buildWindow()
 		end
 		tag.Visible = not narrow
 		local left = if narrow then 14 else 88
-		local right = if narrow then 60 else 210
+		local right = if narrow then 60 else 254
 		panelTitle.TextSize = if narrow then 22 else 28
 		panelTitle.Position = UDim2.fromOffset(left, if narrow then 6 else 4)
 		panelTitle.Size = UDim2.new(1, -(left + right), 0, 30)

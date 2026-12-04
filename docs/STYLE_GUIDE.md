@@ -1,4 +1,4 @@
-# Moonflour Hollow style guide
+# The Fairy Ring Bakery style guide
 
 Built from the two Pinterest moodboard images (a sage-and-cream cottage kitchen and a warm,
 wood-panelled bread shop at dusk), then pushed into a fairy tale. The feeling we want:

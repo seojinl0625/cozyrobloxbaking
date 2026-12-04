@@ -35,14 +35,14 @@ end
 
 local STEPS: { Step } = {
 	{
-		text = "Walk to your mixing pot and {e}. Pick Country Bread, drop in its ingredients, then Mix.",
+		text = "Walk to your mixing pot and {e}. Pick Country Bread, press Add all, then Mix batter.",
 		target = "Pot",
 		done = function(data)
 			return data.pot.recipeId ~= nil
 		end,
 	},
 	{
-		text = "Once it's stirred, {e} at the clay oven to bake it.",
+		text = "Once it's stirred, press Bake batch (or {e} at the clay oven) to bake it.",
 		target = "Oven",
 		done = function(data)
 			return next(data.ovens) ~= nil
