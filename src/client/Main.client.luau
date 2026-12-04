@@ -45,7 +45,7 @@ local function request(action: string, a: any?, b: any?)
 end
 
 BakeryUI.init(request)
-Tutorial.start(request)
+Tutorial.start(request, BakeryUI.hud())
 World.start()
 Prompts.start()
 Gestures.start()

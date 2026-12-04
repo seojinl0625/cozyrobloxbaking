@@ -1,6 +1,6 @@
 --!strict
 -- A short first-time tutorial: five little steps shown in a small card at the top of
--- the screen, with a bouncing 👇 over the place to go. Each step finishes by itself
+-- the screen (beside the HUD, or under it on a narrow phone), with a bouncing 👇 over the place to go. Each step finishes by itself
 -- when you do it (mix, bake, collect, stock a showcase, buy at the cart). "Skip"
 -- ends it. When it's done the server remembers (data.tutorialDone), so it only ever
 -- shows once.
@@ -12,6 +12,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Palette = require(Shared:WaitForChild("Config"):WaitForChild("Palette"))
 local Ingredients = require(Shared:WaitForChild("Config"):WaitForChild("Ingredients"))
+local InputHints = require(script.Parent:WaitForChild("InputHints"))
 
 local Tutorial = {}
 
@@ -34,35 +35,35 @@ end
 
 local STEPS: { Step } = {
 	{
-		text = "Walk to your mixing pot and press E. Pick Country Bread, drop in its ingredients, then Mix.",
+		text = "Walk to your mixing pot and {e}. Pick Country Bread, drop in its ingredients, then Mix.",
 		target = "Pot",
 		done = function(data)
 			return data.pot.recipeId ~= nil
 		end,
 	},
 	{
-		text = "Once it's stirred, press E at the clay oven to bake it.",
+		text = "Once it's stirred, {e} at the clay oven to bake it.",
 		target = "Oven",
 		done = function(data)
 			return next(data.ovens) ~= nil
 		end,
 	},
 	{
-		text = "When the bread is baked, press E at the oven to take it out.",
+		text = "When the bread is baked, {e} at the oven to take it out.",
 		target = "Oven",
 		done = function(data, start)
 			return (data.stats.baked or 0) > (start.stats.baked or 0)
 		end,
 	},
 	{
-		text = "Press E at a glass showcase to set your bread out. Visitors buy it themselves!",
+		text = "{E} at a glass showcase to set your bread out. Visitors buy it themselves!",
 		target = "Case",
 		done = function(data)
 			return next(data.showcase) ~= nil
 		end,
 	},
 	{
-		text = "Running low? Follow the lane to the Town Market and press E at an item on the Peddler's Cart.",
+		text = "Running low? Use the 🎪 Market button (top left) or follow the lane, then {e} at an item on the Peddler's Cart.",
 		target = "CartItem",
 		ingredient = "Flour",
 		shared = true,
@@ -82,6 +83,15 @@ local index = 0
 local start: Data = nil
 local finished = false
 local latest: Data = nil
+local hud: GuiObject? = nil -- the HUD column top-left; the card keeps clear of it
+local rawText = "" -- the current step's text before {e} placeholders are filled in
+
+local function setText(text: string)
+	rawText = text
+	if textLabel then
+		textLabel.Text = InputHints.format(text)
+	end
+end
 
 -- One of my own stations of this kind, or a town one for shared steps (the closest).
 local function findTarget(step: Step): BasePart?
@@ -162,7 +172,7 @@ local function show(i: number)
 		-- All done: a last friendly line, then away.
 		if textLabel and stepLabel then
 			stepLabel.Text = "✨"
-			textLabel.Text = "You're all set! Grow magic crops in the garden and grant wishes to learn new recipes."
+			setText("You're all set! Grow magic crops in the garden and grant wishes to learn new recipes.")
 		end
 		clearMarker()
 		task.delay(6, finish)
@@ -170,17 +180,46 @@ local function show(i: number)
 	end
 	if textLabel and stepLabel then
 		stepLabel.Text = ("%d/%d"):format(i, #STEPS)
-		textLabel.Text = step.text
+		setText(step.text)
 	end
 	pointAt(step)
+end
+
+local CARD_WIDTH = 440
+local MARGIN = 12
+
+-- Place the card at the top, centred if it fits, otherwise beside the HUD column,
+-- and on very narrow screens under it, using the full width.
+local function place(frame: Frame, screen: ScreenGui)
+	local size = screen.AbsoluteSize
+	if size.X <= 0 then
+		return
+	end
+	local hudRight, hudBottom = 0, 0
+	if hud and hud.Parent then
+		hudRight = hud.AbsolutePosition.X + hud.AbsoluteSize.X
+		hudBottom = hud.AbsolutePosition.Y + hud.AbsoluteSize.Y
+	end
+	local width = math.min(CARD_WIDTH, size.X - MARGIN * 2)
+	local left = math.floor((size.X - width) / 2)
+	local top = 8
+	if left < hudRight + MARGIN then
+		left = hudRight + MARGIN
+		width = math.min(CARD_WIDTH, size.X - left - MARGIN)
+		if width < 260 then
+			left, top = MARGIN, hudBottom + 8
+			width = size.X - MARGIN * 2
+		end
+	end
+	frame.Position = UDim2.fromOffset(left, top)
+	frame.Size = UDim2.fromOffset(width, 0)
 end
 
 local function build(parent: ScreenGui)
 	local frame = Instance.new("Frame")
 	frame.Name = "Tutorial"
-	frame.AnchorPoint = Vector2.new(0.5, 0)
-	frame.Position = UDim2.new(0.5, 0, 0, 52)
-	frame.Size = UDim2.fromOffset(420, 56)
+	frame.AutomaticSize = Enum.AutomaticSize.Y -- grows when the text wraps onto more lines
+	frame.Size = UDim2.fromOffset(CARD_WIDTH, 0)
 	frame.BackgroundColor3 = Palette.Parchment
 	frame.BackgroundTransparency = 0.04
 	local corner = Instance.new("UICorner")
@@ -190,13 +229,16 @@ local function build(parent: ScreenGui)
 	stroke.Color = Palette.Gilt
 	stroke.Thickness = 2
 	stroke.Parent = frame
-	local constraint = Instance.new("UISizeConstraint")
-	constraint.MaxSize = Vector2.new(math.huge, 56)
-	constraint.Parent = frame
+	local padding = Instance.new("UIPadding")
+	padding.PaddingTop = UDim.new(0, 8)
+	padding.PaddingBottom = UDim.new(0, 8)
+	padding.PaddingLeft = UDim.new(0, 10)
+	padding.PaddingRight = UDim.new(0, 8)
+	padding.Parent = frame
 
 	local stepText = Instance.new("TextLabel")
 	stepText.BackgroundColor3 = Palette.Twilight
-	stepText.Position = UDim2.fromOffset(10, 14)
+	stepText.Position = UDim2.fromOffset(0, 4)
 	stepText.Size = UDim2.fromOffset(36, 28)
 	stepText.Font = Enum.Font.FredokaOne
 	stepText.TextSize = 14
@@ -208,22 +250,27 @@ local function build(parent: ScreenGui)
 
 	local body = Instance.new("TextLabel")
 	body.BackgroundTransparency = 1
-	body.Position = UDim2.fromOffset(54, 4)
-	body.Size = UDim2.new(1, -112, 1, -8)
+	body.Position = UDim2.fromOffset(44, 0)
+	body.Size = UDim2.new(1, -44 - 66, 0, 0)
+	body.AutomaticSize = Enum.AutomaticSize.Y
 	body.Font = Enum.Font.GothamMedium
-	body.TextSize = 13
+	body.TextSize = 14
 	body.TextWrapped = true
 	body.TextXAlignment = Enum.TextXAlignment.Left
+	body.TextYAlignment = Enum.TextYAlignment.Top
 	body.TextColor3 = Palette.Ink
 	body.Parent = frame
+	local minimum = Instance.new("UISizeConstraint")
+	minimum.MinSize = Vector2.new(0, 36)
+	minimum.Parent = body
 
 	local skip = Instance.new("TextButton")
-	skip.AnchorPoint = Vector2.new(1, 0.5)
-	skip.Position = UDim2.new(1, -8, 0.5, 0)
-	skip.Size = UDim2.fromOffset(48, 26)
+	skip.AnchorPoint = Vector2.new(1, 0)
+	skip.Position = UDim2.fromScale(1, 0)
+	skip.Size = UDim2.fromOffset(58, 36) -- a comfortable thumb-sized target
 	skip.BackgroundColor3 = Palette.Cream
 	skip.Font = Enum.Font.FredokaOne
-	skip.TextSize = 13
+	skip.TextSize = 14
 	skip.TextColor3 = Palette.Walnut
 	skip.Text = "Skip"
 	local skipCorner = Instance.new("UICorner")
@@ -234,6 +281,17 @@ local function build(parent: ScreenGui)
 
 	frame.Parent = parent
 	card, textLabel, stepLabel = frame, body, stepText
+
+	local function refit()
+		if card == frame then
+			place(frame, parent)
+		end
+	end
+	parent:GetPropertyChangedSignal("AbsoluteSize"):Connect(refit)
+	if hud then
+		hud:GetPropertyChangedSignal("AbsoluteSize"):Connect(refit)
+	end
+	refit()
 end
 
 -- Called with every state snapshot from the server.
@@ -270,12 +328,19 @@ function Tutorial.update(snapshot: any)
 	end
 end
 
-function Tutorial.start(sendRequest: (string, any?, any?) -> ())
+function Tutorial.start(sendRequest: (string, any?, any?) -> (), hudFrame: GuiObject?)
 	request = sendRequest
+	hud = hudFrame
+	-- Instructions follow the player's input: "press E", "press X" or "tap its bubble".
+	InputHints.changed:Connect(function()
+		if textLabel and rawText ~= "" then
+			textLabel.Text = InputHints.format(rawText)
+		end
+	end)
 	local screen = Instance.new("ScreenGui")
 	screen.Name = "CozyTutorial"
 	screen.ResetOnSpawn = false
-	screen.IgnoreGuiInset = true
+	screen.IgnoreGuiInset = false -- same coordinates as the HUD, so the card can keep clear of it
 	screen.DisplayOrder = 5
 	screen.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 	gui = screen

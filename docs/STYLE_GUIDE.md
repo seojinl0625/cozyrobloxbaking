@@ -105,13 +105,23 @@ magical they feel.
   with Walnut text.
 - **Body text:** Gotham Medium in Ink. Flavour lines in Source Sans Italic, Walnut.
 - **Window:** one storybook window with a tab sidebar (icon + name, icons only on phones),
-  a Twilight title bar with three dots (the rose one closes) and a name tag. Drag it by the
-  title bar. The layout borrows from WindUI's look; the code is our own.
+  a Twilight title bar with three dots, a name tag and a big Rose ✕ close button. Backspace
+  and gamepad B close it too. It fits between the top of the screen and the dock. On phones
+  the dots and name tag hide and the title shrinks. Drag it by the title bar. The layout
+  borrows from WindUI's look; the code is our own.
+- **Rows:** title and subtitle wrap and the row grows to fit; on narrow rows the buttons drop
+  to their own line under the text. Buttons are at least 40px tall (small ones 44x40).
+- **Countdowns:** timers update their text in place; a tab is only rebuilt when a timer runs
+  out or something it shows changes, so buttons never jump under a finger.
+- **Instructions:** write "{e}" (press E / press X / tap its bubble) instead of "press E" in
+  client text, via client/InputHints, so it fits keyboard, gamepad and touch.
 - **Notifications:** Twilight cards that slide in at the bottom-right and stack, with a Gilt
   timer bar along the bottom.
 - **Popups:** a dimmed screen and a Parchment card with icon, Fondamento title and buttons.
-- **HUD:** Butter pills with Gilt borders for ✨ glimmer and 💌 wishes granted; a row of Sage
-  shortcut buttons with Gilt borders.
+- **HUD:** a top-left column: Butter pills with Gilt borders for ✨ glimmer and 💌 wishes
+  granted, the day clock, and the Garden / Home / Market travel buttons. The dock along the
+  bottom is a row of Sage buttons with Gilt borders; the open menu's button turns Butter with a
+  thicker ring and a gilt pip under it.
 - Fondamento is for titles only, never for small text.
 - Icons: emoji placeholders for now. Replace with hand-drawn, watercolour-style icons later.
 - Keep screens calm: one panel at a time, short gentle tweens only.

@@ -106,7 +106,8 @@ refuses pot, oven and garden actions from across the map). Shop helpers still wo
 
 **Tutorial:** new bakers get five short steps in a small card at the top (mix, bake, collect,
 stock a showcase, buy at the market cart) with a bouncing 👇 over where to go. Skip ends it; it only
-shows once.
+shows once. The card keeps clear of the HUD (under it on narrow phones), and its instructions
+follow the player's input: "press E" on a keyboard, "press X" on a gamepad, "tap its bubble" on touch.
 
 **One key, E:** at the mixing pot and clay oven, **E** does the next step (pour the batter,
 bake, collect). When the pot is empty, E opens the pot: choose a recipe, drop the ingredients
@@ -115,8 +116,9 @@ whatever is ripe, or opens the seed list if nothing is. Glass showcases still ha
 shop window. Regular visitors wait about two minutes; about one in five is a ⭐ VIP who only waits
 40 seconds but pays 2.5x (VIPs are the only visitors that send a notification; everyone else pays
 with a little "+N" floating over their head). Notifications are small, at most two at a time,
-and only for problems or real news. Buttons at the top of the screen take you to your Garden, Home or the
-Market, and every button in the bottom bar has a label.
+and only for problems or real news. Travel buttons in the HUD (top left, under the day clock) take you to
+your Garden, Home or the Market, and every button in the bottom bar (the dock) has a label and
+lights up while its menu is open. Menus close with the ✕ button, Backspace or gamepad B.
 
 Each station is a ProximityPrompt in the world, and also a shortcut button at the bottom of
 the screen that opens its tab in the storybook window. Progress saves with DataStores.
