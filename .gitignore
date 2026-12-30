@@ -1,6 +1,9 @@
+node_modules/
+# Place files are ignored except the built game and the template build.py needs
 *.rbxl
 *.rbxlx
+!/CozyBakery.rbxlx
+!/original.rbxlx
 *.rbxl.lock
 *.rbxlx.lock
-sourcemap.json
 .DS_Store

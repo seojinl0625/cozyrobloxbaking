@@ -10,7 +10,7 @@ The Fairy Ring Bakery's store art (1671x941 PNG, 16:9).
 | `preview-3-mix-bake-serve.png` | Preview: "Mix, Bake & Serve" |
 
 Upload them in the Creator Hub under the experience's **Places > Thumbnails** (and the
-icon under **Basic Info**). They aren't part of the Rojo build.
+icon under **Basic Info**). They aren't part of the game build.
 
 These images also set the look of the game's UI and signs: maroon cloud-scalloped boards
 with cream serif lettering and a gold edge, a crescent moon and sparkles on top, gold leaf
