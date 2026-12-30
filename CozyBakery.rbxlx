@@ -713,6 +713,76 @@ return {
 </string>
           </Properties>
         </Item>
+        <Item class="ModuleScript" referent="54">
+          <Properties>
+            <string name="Name">Robux</string>
+            <string name="Source">--!strict
+-- Everything sold for Robux. Each entry is a Developer Product made in Creator
+-- Dashboard (Monetization &gt; Developer Products). Paste its ID into `id`.
+-- While an ID is 0 that product stays hidden in the live game. In Studio it shows
+-- with its suggested price so the layout can be checked.
+--
+-- `robux` is only the suggested price. Players always see and pay the price set on
+-- the dashboard.
+
+export type Product = {
+	key: string, -- used in saves, so never rename one
+	id: number,
+	kind: "Glimmer" | "Plan",
+	name: string,
+	icon: string,
+	robux: number,
+	-- Glimmer: how much the pack adds. Plan: the most a level may cost in Glimmer to be
+	-- sold with this product (also what is paid out if that level is no longer free to buy).
+	glimmer: number,
+}
+
+local list: { Product } = {
+	{ key = "GlimmerPouch", id = 0, kind = "Glimmer", name = "Pouch of Glimmer", icon = "👛", robux = 49, glimmer = 500 },
+	{ key = "GlimmerJar", id = 0, kind = "Glimmer", name = "Jar of Glimmer", icon = "🫙", robux = 129, glimmer = 1500 },
+	{ key = "GlimmerBasket", id = 0, kind = "Glimmer", name = "Basket of Glimmer", icon = "🧺", robux = 299, glimmer = 4000 },
+	{ key = "GlimmerChest", id = 0, kind = "Glimmer", name = "Chest of Glimmer", icon = "🎁", robux = 799, glimmer = 12000 },
+
+	-- The next level of a cottage upgrade, right away. Smallest first.
+	{ key = "PlanSmall", id = 0, kind = "Plan", name = "Small Upgrade", icon = "🌱", robux = 19, glimmer = 150 },
+	{ key = "PlanMedium", id = 0, kind = "Plan", name = "Medium Upgrade", icon = "🌿", robux = 59, glimmer = 600 },
+	{ key = "PlanLarge", id = 0, kind = "Plan", name = "Large Upgrade", icon = "🌷", robux = 149, glimmer = 2000 },
+	{ key = "PlanGrand", id = 0, kind = "Plan", name = "Grand Upgrade", icon = "🌳", robux = 449, glimmer = 6500 },
+}
+
+local byKey: { [string]: Product } = {}
+for _, product in list do
+	byKey[product.key] = product
+end
+
+local Robux = {
+	List = list,
+	ByKey = byKey,
+	Attribute = "RobuxShop", -- set on a player by the server when they may be offered Robux purchases
+}
+
+function Robux.byProductId(id: number): Product?
+	if id == 0 then return nil end
+	for _, product in list do
+		if product.id == id then return product end
+	end
+	return nil
+end
+
+-- The product that covers an upgrade level with this Glimmer cost. Opening hiring is
+-- earned by baking, and the very last levels cost more than any product covers.
+function Robux.forPlan(upgradeId: string, cost: number?): Product?
+	if not cost or upgradeId == "HireTeam" then return nil end
+	for _, product in list do
+		if product.kind == "Plan" and cost &lt;= product.glimmer then return product end
+	end
+	return nil
+end
+
+return Robux
+</string>
+          </Properties>
+        </Item>
         <Item class="ModuleScript" referent="9">
           <Properties>
             <string name="Name">Shop</string>
@@ -981,6 +1051,27 @@ end
 
 function Upgrades.enchantChance(levels: { [string]: number }): number
 	return Upgrades.BaseEnchantChance + Upgrades.EnchantChancePerLevel * (levels.Enchant or 0)
+end
+
+-- Builds the next level. Call it only once the level is paid for, in Glimmer or Robux.
+-- Before a speed change, freeze the best estimate for older plantings. Never move readyAt.
+function Upgrades.raise(data: any, upgradeId: string, crops: { [string]: any })
+	if upgradeId == "GrowSpeed" and data.garden then
+		for _, plant in data.garden do
+			local crop = crops[plant.cropId]
+			if crop and crop.growSeconds then
+				plant.duration = Upgrades.growSeconds(crop.growSeconds, data.upgrades, plant.duration)
+			end
+		end
+	end
+	data.upgrades[upgradeId] = (data.upgrades[upgradeId] or 0) + 1
+end
+
+-- Every outcome of a bake, in numbers. Roblox asks for this wherever currency that can
+-- be bought with Robux is spent on something with a random result.
+function Upgrades.oddsText(levels: { [string]: number }): string
+	local lucky = math.floor(Upgrades.enchantChance(levels) * 100 + 0.5)
+	return ("Every bake: %d%% Enchanted (sells for %dx), %d%% regular."):format(lucky, Upgrades.EnchantedMultiplier, 100 - lucky)
 end
 
 function Upgrades.sellPrice(basePrice: number, levels: { [string]: number }, enchanted: boolean?): number
@@ -1689,6 +1780,7 @@ local Constants = require(Shared:WaitForChild("Constants"))
 
 local PlayerData = require(script.Parent.Services.PlayerData)
 local Bakery = require(script.Parent.Services.Bakery)
+local Purchases = require(script.Parent.Services.Purchases)
 local Wishes = require(script.Parent.Services.Wishes)
 local Plots = require(script.Parent.Services.Plots)
 local Customers = require(script.Parent.Services.Customers)
@@ -1724,6 +1816,11 @@ notify.Name = "Notify" -- server -&gt; client: a short message to show
 notify.Parent = remotes
 
 remotes.Parent = ReplicatedStorage
+
+-- Before the world is built, so no receipt can arrive without a handler.
+Purchases.start(function(player, message)
+	notify:FireClient(player, message)
+end)
 
 -- Little 3D models of every ingredient, for the pictures in the mixing pot's recipe screen.
 IngredientModels.publishPreviews()
@@ -1992,6 +2089,7 @@ local Market = require(Config:WaitForChild("Market"))
 local Constants = require(Shared:WaitForChild("Constants"))
 
 local PlayerData = require(script.Parent:WaitForChild("PlayerData"))
+local Purchases = require(script.Parent:WaitForChild("Purchases"))
 local Wishes = require(script.Parent:WaitForChild("Wishes"))
 
 type Data = PlayerData.Data
@@ -2728,18 +2826,8 @@ function actions.BuyUpgrade(_player, data, upgradeId, quote)
 	if data.coins &lt; cost then
 		return false, "Not enough " .. CURRENCY
 	end
-	-- Before a speed change, freeze the best estimate for older plantings.
-	-- Do this only after the price and balance checks. Never move readyAt.
-	if upgradeId == "GrowSpeed" and data.garden then
-		for _, plant in data.garden do
-			local crop = Ingredients.ById[plant.cropId]
-			if crop and crop.growSeconds then
-				plant.duration = Upgrades.growSeconds(crop.growSeconds, data.upgrades, plant.duration)
-			end
-		end
-	end
 	data.coins -= cost
-	data.upgrades[upgradeId] = level + 1
+	Upgrades.raise(data, upgradeId, Ingredients.ById)
 	if upgradeId == "HireTeam" then
 		return true, "Hiring unlocked! Open Staff to pick a helper."
 	elseif upgradeId == "GardenBeds" then
@@ -2767,6 +2855,15 @@ function actions.BuyItem(_player, data, itemId, quote)
 	data.owned[item.id] = true
 	if item.id == "SleepyCat" then return true, "🐈 Your cat is sleeping by the fire!" end
 	return true, ("%s %s is yours!"):format(item.icon, item.name)
+end
+
+-- Robux offers. These only open Roblox's purchase window (see Services/Purchases).
+function actions.RobuxGlimmer(player, _data, key)
+	return Purchases.buyGlimmer(player, key)
+end
+
+function actions.RobuxUpgrade(player, data, upgradeId, quote)
+	return Purchases.buyPlan(player, data, upgradeId, quote)
 end
 
 -- Glass showcases ----------------------------------------------------------------------
@@ -3324,7 +3421,7 @@ function Bakery.handle(player: Player, action: any, a: any, b: any, holder: Base
 	elseif action == "BuyItem" or action == "ToggleDecor" then
 		-- Both doors disappear once bought. The desk always stays available.
 		if not Plots.nearStation(player, DESK.kinds, DESK.range, holder) then station = ROOM_DOOR end
-	elseif action == "BuyUpgrade" then
+	elseif action == "BuyUpgrade" or action == "RobuxUpgrade" then
 		-- The panel can only narrow the server's check to a matching machine.
 		local panel = if type(b) == "table" then b.panel else nil
 		station = DESK
@@ -4884,6 +4981,8 @@ export type Data = {
 	garden: { [string]: Plot }, -- keyed by bed number as a string
 	wishes: { Wish },
 	stats: { baked: number, sold: number, earned: number, wishes: number, enchanted: number },
+	receipts: { string }, -- Robux purchases already handed over, newest last (Services/Purchases)
+	plans: { [string]: { id: string, level: number } }, -- the upgrade level each open Robux offer is for
 }
 
 local PlayerData = {}
@@ -4927,6 +5026,8 @@ local function defaultData(): Data
 		garden = {},
 		wishes = {},
 		stats = { baked = 0, sold = 0, earned = 0, wishes = 0, enchanted = 0 },
+		receipts = {},
+		plans = {},
 	}
 end
 
@@ -4988,10 +5089,10 @@ local function load(player: Player)
 	PlayerData.changed(player)
 end
 
-local function save(player: Player)
+local function save(player: Player): boolean
 	local data = profiles[player]
 	if not data or not store or not writable[player] then
-		return
+		return false
 	end
 	local ok, err = pcall(function()
 		(store :: DataStore):SetAsync(keyFor(player), data)
@@ -4999,10 +5100,16 @@ local function save(player: Player)
 	if not ok then
 		warn("[PlayerData] Save failed for", player.Name, err)
 	end
+	return ok
 end
 
 function PlayerData.canSave(player: Player): boolean
 	return writable[player] == true
+end
+
+-- Saves right away. True only once the bakery is safely stored.
+function PlayerData.saveNow(player: Player): boolean
+	return save(player)
 end
 
 function PlayerData.get(player: Player): Data?
@@ -5826,6 +5933,178 @@ function Plots.start(models: { Model })
 end
 
 return Plots
+</string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="55">
+          <Properties>
+            <string name="Name">Purchases</string>
+            <string name="Source">--!strict
+-- Robux purchases: opens Roblox's purchase window and hands over what was paid for.
+-- A purchase is acknowledged only after the reward and its receipt are saved together,
+-- so a crash or a failed save can neither lose a purchase nor pay it out twice.
+
+local MarketplaceService = game:GetService("MarketplaceService")
+local Players = game:GetService("Players")
+local PolicyService = game:GetService("PolicyService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Config = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config")
+local Robux = require(Config:WaitForChild("Robux"))
+local Ingredients = require(Config:WaitForChild("Ingredients"))
+local Upgrades = require(Config:WaitForChild("Upgrades"))
+local PlayerData = require(script.Parent:WaitForChild("PlayerData"))
+
+type Data = PlayerData.Data
+
+local RECEIPTS_KEPT = 50
+local PROFILE_WAIT = 60 -- receipts can arrive before the bakery has loaded
+local SAVE_TRIES = 3
+
+local Purchases = {}
+
+local allowed: { [Player]: boolean } = {}
+local tell: (Player, string) -&gt; () = function() end
+
+-- Glimmer buys ingredients, and any bake may come out Enchanted. Once Glimmer is sold
+-- for Robux that counts as a paid random item, which some players may not be offered.
+-- They keep the whole game and earn their Glimmer by baking. Unknown means no.
+local function checkPolicy(player: Player)
+	for try = 1, 3 do
+		local ok, info = pcall(function()
+			return PolicyService:GetPolicyInfoForPlayerAsync(player)
+		end)
+		if player.Parent == nil then return end
+		if ok and type(info) == "table" then
+			allowed[player] = info.ArePaidRandomItemsRestricted == false
+			break
+		end
+		if RunService:IsStudio() then
+			allowed[player] = true
+			break
+		end
+		task.wait(2 * try)
+		if player.Parent == nil then return end
+	end
+	player:SetAttribute(Robux.Attribute, allowed[player] == true)
+end
+
+-- Opens the Roblox window. Nothing is granted here: that waits for the receipt.
+local function prompt(player: Player, product: Robux.Product): (boolean, string?)
+	if not allowed[player] then
+		return false, "Robux purchases aren't available for you right now."
+	end
+	if product.id == 0 then
+		return false, "This isn't on sale yet."
+	end
+	if not PlayerData.canSave(player) then
+		return false, "Your bakery can't save right now, so Robux purchases are paused."
+	end
+	local ok, err = pcall(function()
+		MarketplaceService:PromptProductPurchase(player, product.id)
+	end)
+	if not ok then
+		warn("[Purchases] Prompt failed:", err)
+		return false, "The shop didn't open. Try again soon."
+	end
+	return true, nil
+end
+
+function Purchases.buyGlimmer(player: Player, key: any): (boolean, string?)
+	local product = if type(key) == "string" then Robux.ByKey[key] else nil
+	if not product or product.kind ~= "Glimmer" then
+		return false, "Unknown pack"
+	end
+	return prompt(player, product)
+end
+
+-- A receipt only names the product, so remember which level it was for. This is part of
+-- the save: the receipt may arrive on a later visit.
+function Purchases.buyPlan(player: Player, data: Data, upgradeId: any, quote: any): (boolean, string?)
+	if type(upgradeId) ~= "string" or not Upgrades.ById[upgradeId] then
+		return false, "Unknown upgrade"
+	end
+	local level = data.upgrades[upgradeId] or 0
+	if type(quote) ~= "table" or quote.level ~= level then
+		return false, "Check the new upgrade price first."
+	end
+	local product = Robux.forPlan(upgradeId, Upgrades.costFor(upgradeId, level))
+	if not product then
+		return false, "Save up Glimmer for this one."
+	end
+	local before = data.plans[product.key]
+	data.plans[product.key] = { id = upgradeId, level = level }
+	local ok, message = prompt(player, product)
+	if not ok then data.plans[product.key] = before end
+	return ok, message
+end
+
+local function grant(data: Data, product: Robux.Product): string
+	if product.kind == "Plan" then
+		local plan = data.plans[product.key]
+		data.plans[product.key] = nil
+		local upgrade = if plan then Upgrades.ById[plan.id] else nil
+		-- Still the same level that was offered? Then build it.
+		if plan and upgrade and (data.upgrades[plan.id] or 0) == plan.level
+			and Robux.forPlan(plan.id, Upgrades.costFor(plan.id, plan.level)) == product then
+			Upgrades.raise(data, plan.id, Ingredients.ById)
+			return ("%s %s is ready. Thank you!"):format(upgrade.icon, upgrade.name)
+		end
+	end
+	data.coins += product.glimmer
+	return ("+%d Glimmer. Thank you!"):format(product.glimmer)
+end
+
+function Purchases.receipt(info: { [string]: any }): Enum.ProductPurchaseDecision
+	local later = Enum.ProductPurchaseDecision.NotProcessedYet
+	local player = Players:GetPlayerByUserId(info.PlayerId)
+	if not player then return later end
+	local product = Robux.byProductId(info.ProductId)
+	if not product then
+		warn("[Purchases] No product in Config/Robux has the ID", info.ProductId)
+		return later
+	end
+	local waited = 0
+	while not PlayerData.get(player) and player.Parent ~= nil and waited &lt; PROFILE_WAIT do
+		waited += task.wait(0.5)
+	end
+	local data = PlayerData.get(player)
+	if not data or not PlayerData.canSave(player) then return later end
+
+	-- No waiting between the check and the grant: the same receipt can be sent twice.
+	if not table.find(data.receipts, info.PurchaseId) then
+		local message = grant(data, product)
+		table.insert(data.receipts, info.PurchaseId)
+		while #data.receipts &gt; RECEIPTS_KEPT do
+			table.remove(data.receipts, 1)
+		end
+		PlayerData.changed(player)
+		tell(player, message)
+	end
+	for try = 1, SAVE_TRIES do
+		if PlayerData.saveNow(player) then
+			return Enum.ProductPurchaseDecision.PurchaseGranted
+		end
+		if try &lt; SAVE_TRIES then task.wait(2 * try) end
+	end
+	return later
+end
+
+-- Start this first: without a receipt handler Roblox marks purchases as delivered.
+function Purchases.start(notify: (Player, string) -&gt; ())
+	tell = notify
+	MarketplaceService.ProcessReceipt = Purchases.receipt
+	Players.PlayerAdded:Connect(checkPolicy)
+	for _, player in Players:GetPlayers() do
+		task.spawn(checkPolicy, player)
+	end
+	Players.PlayerRemoving:Connect(function(player)
+		allowed[player] = nil
+	end)
+end
+
+return Purchases
 </string>
           </Properties>
         </Item>
@@ -13098,6 +13377,7 @@ local Workers = require(Config:WaitForChild("Workers"))
 local Constants = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Constants"))
 
 local Widgets = require(script.Parent:WaitForChild("Widgets"))
+local RobuxShop = require(script.Parent:WaitForChild("RobuxShop"))
 local Ornaments = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Ornaments"))
 local TreatBar = require(script.Parent.Parent:WaitForChild("TreatBar"))
 local Tutorial = require(script.Parent.Parent:WaitForChild("Tutorial"))
@@ -13106,7 +13386,9 @@ local InputHints = require(script.Parent.Parent:WaitForChild("InputHints"))
 
 type Request = (action: string, a: any?, b: any?) -&gt; ()
 
-local PANELS: { { id: string, title: string, icon: string, short: string, station: boolean? } } = {
+local CURRENCY = Constants.CurrencyIcon
+
+local PANELS: { { id: string, title: string, icon: string, short: string, station: boolean?, dock: boolean? } } = {
 	-- Station panels open on arrival or at a prompt, and close when you walk away.
 	-- They aren't in the bottom bar or the sidebar.
 	{ id = "Pantry", title = "Peddler’s Cart", icon = "🧺", short = "Cart", station = true },
@@ -13120,9 +13402,10 @@ local PANELS: { { id: string, title: string, icon: string, short: string, statio
 	{ id = "Shop", title = "Furniture &amp; Rooms", icon = "🛋️", short = "Furnish" },
 	{ id = "Workers", title = "Shop Helpers", icon = "🍳", short = "Staff" },
 	{ id = "Market", title = "Town Market", icon = "🎪", short = "Market" },
+	-- Opened from the + beside your Glimmer, so the bottom bar still fits small phones.
+	{ id = "Glimmer", title = "Glimmer Shop", icon = CURRENCY, short = "Glimmer", dock = false },
 }
 
-local CURRENCY = Constants.CurrencyIcon
 local CLOSE_ACTION = "CozyCloseMenu"
 local ENCHANTED = Constants.EnchantedIcon
 
@@ -13344,6 +13627,20 @@ local function planRow(order: number, id: string, icon: string, title: string, s
 		local price = ("%s\n%d %s. "):format(gain, cost, CURRENCY)
 		if coins &lt; cost then
 			sub.Text = price .. ("Save %d more."):format(cost - coins)
+			-- Only offered while the level is out of reach. Roblox asks to confirm.
+			local offer = if level then RobuxShop.plan(id, cost) else nil
+			if not offer then return end
+			sub.Text ..= " Or get it now with Robux."
+			local button: TextButton
+			button = Widgets.rowButton(row, RobuxShop.label(offer), true, function()
+				if not current() or pay ~= button or os.clock() &lt; nextPurchase then return end
+				pausePurchases()
+				request("RobuxUpgrade", id, {level = level, panel = panelId})
+			end)
+			button.Name = "RobuxPlan_" .. id
+			button.Size = UDim2.fromOffset(94, 44)
+			button.BackgroundColor3 = Palette.Leaf
+			pay = button
 			return
 		end
 		sub.Text = price .. ("%d %s left."):format(coins - cost, CURRENCY)
@@ -13402,6 +13699,9 @@ local function expandRow(order: number, upgradeId: string, subtitle: string)
 		gain = ("Fit %d treats in each case."):format(Upgrades.showcaseSlots(levels) + 2)
 	elseif upgradeId == "GardenBeds" then
 		gain = ("Grow a crop in bed %d."):format(Upgrades.gardenBedCount(levels) + 1)
+	elseif upgradeId == "Enchant" then
+		gain = ("Enchanted chance goes from %d%% to %d%%."):format(math.floor(Upgrades.enchantChance(levels) * 100 + 0.5),
+			math.floor(Upgrades.enchantChance({Enchant = level + 1}) * 100 + 0.5))
 	end
 	planRow(order, upgradeId, upgrade.icon, title, subtitle, gain, cost, level)
 end
@@ -13775,6 +14075,7 @@ function renderers.Garden()
 		if plant then plant.Name = "GardenSeed_" .. crop.id .. "_" .. tostring(firstFree) .. "_List" end
 		ingredientRowPicture(row, crop.id)
 	end
+	note(order + 1, Upgrades.oddsText(data.upgrades))
 end
 
 -- Time is read from the same deadline as the action buttons. The meter
@@ -15604,6 +15905,7 @@ function renderers.Pot()
 		order += 1
 	end
 	expandRow(order, "PotSize", ("More mixing space: your pot holds %d batch%s"):format(Upgrades.potBatches(data.upgrades), if Upgrades.potBatches(data.upgrades) == 1 then "" else "es"))
+	note(order + 1, Upgrades.oddsText(data.upgrades))
 end
 
 end -- Pot-only helpers
@@ -15815,7 +16117,7 @@ function renderers.Oven()
 	order += 1
 	expandRow(order, "Ovens", ("More oven space: you have %d clay oven%s"):format(ovenCount, if ovenCount == 1 then "" else "s"))
 	order += 1
-	note(order, ("Each bake has a %d%% chance to come out Enchanted %s"):format(math.floor(Upgrades.enchantChance(data.upgrades) * 100 + 0.5), ENCHANTED))
+	note(order, Upgrades.oddsText(data.upgrades))
 end
 
 -- Drafts are local to the Sell panel. Re-rendering after a visitor pays
@@ -17063,6 +17365,7 @@ function renderers.Pantry()
 			end)
 		cartButton(switch, "Cart_Switch")
 	end
+	note(11, Upgrades.oddsText(data.upgrades))
 end
 
 function renderers.Workers()
@@ -17271,6 +17574,32 @@ function renderers.Market()
 			order += 1
 		end
 	end
+	note(order, Upgrades.oddsText(data.upgrades))
+end
+
+-- Glimmer packs for Robux. Everything they buy can also be earned by baking.
+function renderers.Glimmer()
+	local data = state.data
+	local packs = RobuxShop.packs()
+	heading(0, ("You have %d %s"):format(data.coins, CURRENCY))
+	if #packs == 0 then
+		note(1, "Glimmer packs aren't available right now. Bake and sell treats to earn more!")
+		return
+	end
+	note(1, "You can earn Glimmer by baking too. Packs are just quicker.")
+	for i, pack in packs do
+		local row: Frame
+		row = Widgets.row(content, i + 1, pack.icon, pack.name, ("+%d Glimmer"):format(pack.glimmer),
+			RobuxShop.label(pack), true, function()
+				if row.Parent ~= content or currentPanel ~= "Glimmer" or os.clock() &lt; nextPurchase then return end
+				pausePurchases()
+				request("RobuxGlimmer", pack.key)
+			end, Palette.Gilt)
+		local buy = row:FindFirstChildWhichIsA("TextButton", true)
+		if buy then buy.Name = "RobuxPack_" .. pack.key end
+	end
+	note(#packs + 2, "Saving for an upgrade? At Cottage Plans, See cost can show a Robux price for the next level.")
+	note(#packs + 3, Upgrades.oddsText(data.upgrades))
 end
 
 local tabButtons: { [string]: TextButton } = {}
@@ -17292,6 +17621,7 @@ local SUBTITLES = {
 	Upgrades = "Make the cottage cosier and quicker",
 	Shop = "See cost is free. Buy adds it to your cottage.",
 	Market = "Find shows the way. See cost is free. Only Buy spends Glimmer.",
+	Glimmer = "Optional packs for Robux",
 	Workers = "Hire woodland helpers in aprons, each with their own skill",
 }
 
@@ -17390,7 +17720,7 @@ local function render()
 		local teamTarget: string? = nil
 		if selected and selected:IsDescendantOf(content) then
 			local name = selected.Name
-			local planId = name:match("^PlanPay_(.+)$") or name:match("^Plan_(.+)$")
+			local planId = name:match("^PlanPay_(.+)$") or name:match("^RobuxPlan_(.+)$") or name:match("^Plan_(.+)$")
 			if planId then
 				teamTarget = "Plan_" .. planId
 			elseif (currentPanel == "Workers" or currentPanel == "Upgrades")
@@ -18261,6 +18591,19 @@ local function bindWishDock(button: TextButton, icon: TextLabel, caption: TextLa
 	end)
 end
 
+-- The + on the Glimmer counter and its tab in the menu. Both stay away until the first
+-- loaf lesson is over, and for players who can't be offered Robux purchases.
+function BakeryUI.refreshGlimmerShop()
+	local open = state ~= nil and state.data.tutorialDone and #RobuxShop.packs() &gt; 0
+	local tab = tabButtons.Glimmer
+	if tab then tab.Visible = open end
+	local plus = (coinsLabel.Parent :: Instance):FindFirstChild("GetGlimmer") :: TextButton?
+	if plus and plus.Visible ~= open then
+		plus.Visible = open
+		coinsLabel.Size = if open then UDim2.new(1, -28, 1, 0) else UDim2.fromScale(1, 1)
+	end
+end
+
 local function buildHud()
 	hud = Instance.new("Frame")
 	hud.Name = "Hud"
@@ -18347,6 +18690,25 @@ local function buildHud()
 	clockLabel.TextSize = 13
 	buildTravel(hud)
 
+	-- The whole counter is the button. The + only marks it.
+	local plus = Instance.new("TextButton")
+	plus.Name = "GetGlimmer"
+	plus.BackgroundTransparency = 1
+	plus.Text = ""
+	plus.Size = UDim2.fromScale(1, 1)
+	plus.ZIndex = 2
+	plus.Visible = false
+	local mark = Widgets.label(plus, "+", 18, {
+		Name = "Mark", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -4, 0.5, 0),
+		Size = UDim2.fromOffset(24, 24), BackgroundTransparency = 0, BackgroundColor3 = Palette.Leaf,
+		TextColor3 = Palette.Butter, Font = Widgets.HeadingFont, TextXAlignment = Enum.TextXAlignment.Center,
+	})
+	Widgets.corner(mark, 12)
+	plus.Activated:Connect(function()
+		if currentPanel == "Glimmer" then BakeryUI.close() else BakeryUI.open("Glimmer") end
+	end)
+	plus.Parent = coinsLabel.Parent
+
 	-- The dock: one button per menu along the bottom; the open one lights up.
 	local bar = Instance.new("Frame")
 	bar.Name = "Shortcuts"
@@ -18355,7 +18717,7 @@ local function buildHud()
 	bar.Position = UDim2.new(0.5, 0, 1, -8) -- right at the bottom (held treats get their own row above, see TreatBar)
 	local barCount = 0
 	for _, info in PANELS do
-		if not info.station then
+		if not info.station and info.dock ~= false then
 			barCount += 1
 		end
 	end
@@ -18369,7 +18731,7 @@ local function buildHud()
 	layout.Parent = bar
 
 	for i, info in PANELS do
-		if info.station then
+		if info.station or info.dock == false then
 			continue
 		end
 		local b = Instance.new("TextButton")
@@ -19421,6 +19783,9 @@ function BakeryUI.init(sendRequest: Request)
 	buildCompass()
 	-- Tabs that say "press E" switch to "press X" or "tap its bubble" with the input.
 	InputHints.changed:Connect(render)
+	RobuxShop.onPrice(function()
+		if currentPanel then render() end
+	end)
 	UserInputService.WindowFocusReleased:Connect(KitchenCard.resetHolds)
 	UserInputService.GamepadDisconnected:Connect(KitchenCard.resetHolds)
 
@@ -19429,6 +19794,7 @@ function BakeryUI.init(sendRequest: Request)
 		while true do
 			task.wait(0.5)
 			refreshKitchen()
+			BakeryUI.refreshGlimmerShop()
 			if returnGuide then refreshReturnGuide() end
 			if currentPanel and state then
 				refreshGuideHeader()
@@ -19790,6 +20156,11 @@ function BakeryUI.open(panelId: string, caseIndex: number?)
 			GuiService.SelectedObject = kitchenFocus(ovenLead or "KitchenPot")
 			return
 		end
+		-- Never start on a button that costs Robux.
+		if panelId == "Glimmer" then
+			GuiService.SelectedObject = closeButton
+			return
+		end
 		local first: GuiObject = closeButton
 		local bestOrder = math.huge
 		for _, d in content:GetDescendants() do
@@ -19926,6 +20297,81 @@ function BakeryUI.toast(message: string)
 end
 
 return BakeryUI
+</string>
+            </Properties>
+          </Item>
+          <Item class="ModuleScript" referent="56">
+            <Properties>
+              <string name="Name">RobuxShop</string>
+              <string name="Source">--!strict
+-- What this player can be offered for Robux, and the live price of each product.
+
+local MarketplaceService = game:GetService("MarketplaceService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Robux = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"):WaitForChild("Robux"))
+
+local ROBUX_SIGN = utf8.char(0xE002) -- the Robux symbol in Roblox fonts
+
+local RobuxShop = {}
+
+local prices: { [string]: number } = {}
+local asked: { [string]: boolean } = {}
+local onPrice: () -&gt; () = function() end
+
+function RobuxShop.onPrice(callback: () -&gt; ())
+	onPrice = callback
+end
+
+local function onSale(product: Robux.Product): boolean
+	return product.id ~= 0 or RunService:IsStudio()
+end
+
+local function permitted(): boolean
+	return Players.LocalPlayer:GetAttribute(Robux.Attribute) == true
+end
+
+function RobuxShop.packs(): { Robux.Product }
+	local packs = {}
+	if permitted() then
+		for _, product in Robux.List do
+			if product.kind == "Glimmer" and onSale(product) then table.insert(packs, product) end
+		end
+	end
+	return packs
+end
+
+-- The product for the next level of an upgrade, if it can be offered.
+function RobuxShop.plan(upgradeId: string, cost: number): Robux.Product?
+	local product = Robux.forPlan(upgradeId, cost)
+	return if product and permitted() and onSale(product) then product else nil
+end
+
+-- Prices can differ between players, so always ask Roblox for this player's own.
+function RobuxShop.label(product: Robux.Product): string
+	local price = if product.id == 0 then product.robux else prices[product.key]
+	if price then return ("%s %d"):format(ROBUX_SIGN, price) end
+	if not asked[product.key] then
+		asked[product.key] = true
+		task.spawn(function()
+			local ok, info = pcall(function()
+				return MarketplaceService:GetProductInfoAsync(product.id, Enum.InfoType.Product)
+			end)
+			if ok and type(info) == "table" and type(info.PriceInRobux) == "number" then
+				prices[product.key] = info.PriceInRobux
+				onPrice()
+			else
+				task.wait(10)
+				asked[product.key] = nil -- the next redraw asks again
+			end
+		end)
+	end
+	return ROBUX_SIGN .. " Price"
+end
+
+return RobuxShop
 </string>
             </Properties>
           </Item>

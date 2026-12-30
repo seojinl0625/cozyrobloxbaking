@@ -49,6 +49,12 @@ Walk to **Cottage Plans** and pick **Furnish**. The first picture is a ginger ca
 
 A locked side door shows its own room first. The desk stays open after you buy both rooms. Furniture adds comfort, and extra seats let more visitors wait. Find your market decorations at the bottom of **Furnish**. You can put them away and set them out again for free.
 
+## Get Glimmer with Robux
+
+After the first loaf lesson, tap the **+** beside your Glimmer to open the **Glimmer Shop**. When you can’t afford the next level of an upgrade yet, **See cost** also shows a Robux price to get it right away. Roblox asks you to confirm before anything is bought. Packs and upgrades are optional. You can earn all of it by baking.
+
+The buttons stay hidden until product IDs are added. See [Turn on Robux purchases](RELEASE.md#turn-on-robux-purchases).
+
 ## Hire a team
 
 Your baker level starts at 1. Every treat taken out of the oven adds a level, including bakes already counted in an older save. Machine upgrades leave your level unchanged.

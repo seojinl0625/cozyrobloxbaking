@@ -147,6 +147,15 @@ const saveChecks = fs.readFileSync('tests/save.luau','utf8')
 await vm.loadstring(saveChecks,'save eligibility',true)()
 console.log("New, returning, failed and invalid profile load tests passed")
 
+const strip = source => source.slice(source.indexOf('type Data = PlayerData.Data'))
+const purchases = fs.readFileSync('tests/purchases.luau','utf8')
+  .replace('--[[Robux]]', () => fs.readFileSync(shared+'Config/Robux.luau','utf8'))
+  .replace('--[[Upgrades]]', () => fs.readFileSync(shared+'Config/Upgrades.luau','utf8'))
+  .replace('--[[Profiles]]', () => section(profiles,'local PlayerData = {}','function PlayerData.start()'))
+  .replace('--[[Purchases]]', () => strip(fs.readFileSync('src/ServerScriptService/Server/Services/Purchases.luau','utf8')).replace(/return Purchases\s*$/, ''))
+await vm.loadstring(purchases,'robux purchases',true)()
+console.log("Robux receipts, repeat and early delivery, failed saves, upgrade levels, restricted players and odds passed")
+
 let mail = fs.readFileSync('tests/wishes.luau','utf8')
 for (const name of ['Constants','Customers','Recipes','Upgrades','Ingredients']) {
   const path = shared + (name === 'Constants' ? '' : 'Config/') + name + '.luau'
@@ -672,6 +681,7 @@ await vm.loadstring([wagonTest.slice(0,wagonTest.indexOf('local Palette, Ornamen
 console.log('All six cottage gates, other plots, garden bounds, guest spawn, release and reassignment passed')
 const marketConfig = "local Market=(function()\n" + fs.readFileSync(shared+'Config/Market.luau','utf8').replace(/^[\s\S]*?export type Offer/, 'export type Offer') + "\nend)()\n"
 const hiring=fs.readFileSync('tests/hiring.luau','utf8')
+  .replace('--[[Robux]]',()=>fs.readFileSync(shared+'Config/Robux.luau','utf8'))
   .replace('--[[Constants]]',()=>fs.readFileSync(shared+'Constants.luau','utf8'))
   .replace('--[[Workers]]',()=>fs.readFileSync(shared+'Config/Workers.luau','utf8'))
   .replace('--[[Upgrades]]',()=>fs.readFileSync(shared+'Config/Upgrades.luau','utf8'))

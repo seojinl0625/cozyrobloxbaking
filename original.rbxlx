@@ -534,6 +534,76 @@ return {
 ]]></string>
           </Properties>
         </Item>
+        <Item class="ModuleScript" referent="54">
+          <Properties>
+            <string name="Name">Robux</string>
+            <string name="Source"><![CDATA[--!strict
+-- Everything sold for Robux. Each entry is a Developer Product made in Creator
+-- Dashboard (Monetization > Developer Products). Paste its ID into `id`.
+-- While an ID is 0 that product stays hidden in the live game. In Studio it shows
+-- with its suggested price so the layout can be checked.
+--
+-- `robux` is only the suggested price. Players always see and pay the price set on
+-- the dashboard.
+
+export type Product = {
+	key: string, -- used in saves, so never rename one
+	id: number,
+	kind: "Glimmer" | "Plan",
+	name: string,
+	icon: string,
+	robux: number,
+	-- Glimmer: how much the pack adds. Plan: the most a level may cost in Glimmer to be
+	-- sold with this product (also what is paid out if that level is no longer free to buy).
+	glimmer: number,
+}
+
+local list: { Product } = {
+	{ key = "GlimmerPouch", id = 0, kind = "Glimmer", name = "Pouch of Glimmer", icon = "👛", robux = 49, glimmer = 500 },
+	{ key = "GlimmerJar", id = 0, kind = "Glimmer", name = "Jar of Glimmer", icon = "🫙", robux = 129, glimmer = 1500 },
+	{ key = "GlimmerBasket", id = 0, kind = "Glimmer", name = "Basket of Glimmer", icon = "🧺", robux = 299, glimmer = 4000 },
+	{ key = "GlimmerChest", id = 0, kind = "Glimmer", name = "Chest of Glimmer", icon = "🎁", robux = 799, glimmer = 12000 },
+
+	-- The next level of a cottage upgrade, right away. Smallest first.
+	{ key = "PlanSmall", id = 0, kind = "Plan", name = "Small Upgrade", icon = "🌱", robux = 19, glimmer = 150 },
+	{ key = "PlanMedium", id = 0, kind = "Plan", name = "Medium Upgrade", icon = "🌿", robux = 59, glimmer = 600 },
+	{ key = "PlanLarge", id = 0, kind = "Plan", name = "Large Upgrade", icon = "🌷", robux = 149, glimmer = 2000 },
+	{ key = "PlanGrand", id = 0, kind = "Plan", name = "Grand Upgrade", icon = "🌳", robux = 449, glimmer = 6500 },
+}
+
+local byKey: { [string]: Product } = {}
+for _, product in list do
+	byKey[product.key] = product
+end
+
+local Robux = {
+	List = list,
+	ByKey = byKey,
+	Attribute = "RobuxShop", -- set on a player by the server when they may be offered Robux purchases
+}
+
+function Robux.byProductId(id: number): Product?
+	if id == 0 then return nil end
+	for _, product in list do
+		if product.id == id then return product end
+	end
+	return nil
+end
+
+-- The product that covers an upgrade level with this Glimmer cost. Opening hiring is
+-- earned by baking, and the very last levels cost more than any product covers.
+function Robux.forPlan(upgradeId: string, cost: number?): Product?
+	if not cost or upgradeId == "HireTeam" then return nil end
+	for _, product in list do
+		if product.kind == "Plan" and cost <= product.glimmer then return product end
+	end
+	return nil
+end
+
+return Robux
+]]></string>
+          </Properties>
+        </Item>
         <Item class="ModuleScript" referent="9">
           <Properties>
             <string name="Name">Shop</string>
@@ -4315,6 +4385,179 @@ function Plots.start(models: { Model })
 end
 
 return Plots
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="55">
+          <Properties>
+            <string name="Name">Purchases</string>
+            <string name="Source"><![CDATA[--!strict
+-- Robux purchases: opens Roblox's purchase window and hands over what was paid for.
+-- A purchase is acknowledged only after the reward and its receipt are saved together,
+-- so a crash or a failed save can neither lose a purchase nor pay it out twice.
+
+local MarketplaceService = game:GetService("MarketplaceService")
+local Players = game:GetService("Players")
+local PolicyService = game:GetService("PolicyService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Config = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config")
+local Robux = require(Config:WaitForChild("Robux"))
+local Upgrades = require(Config:WaitForChild("Upgrades"))
+local PlayerData = require(script.Parent:WaitForChild("PlayerData"))
+
+type Data = PlayerData.Data
+type ApplyUpgrade = (data: Data, upgradeId: string) -> ()
+
+local RECEIPTS_KEPT = 50
+local PROFILE_WAIT = 60 -- receipts can arrive before the bakery has loaded
+local SAVE_TRIES = 3
+
+local Purchases = {}
+
+local allowed: { [Player]: boolean } = {}
+local applyUpgrade: ApplyUpgrade = function() end
+local tell: (Player, string) -> () = function() end
+
+-- Glimmer buys ingredients, and any bake may come out Enchanted. Once Glimmer is sold
+-- for Robux that counts as a paid random item, which some players may not be offered.
+-- They keep the whole game and earn their Glimmer by baking. Unknown means no.
+local function checkPolicy(player: Player)
+	for try = 1, 3 do
+		local ok, info = pcall(function()
+			return PolicyService:GetPolicyInfoForPlayerAsync(player)
+		end)
+		if player.Parent == nil then return end
+		if ok and type(info) == "table" then
+			allowed[player] = info.ArePaidRandomItemsRestricted == false
+			break
+		end
+		if RunService:IsStudio() then
+			allowed[player] = true
+			break
+		end
+		task.wait(2 * try)
+		if player.Parent == nil then return end
+	end
+	player:SetAttribute(Robux.Attribute, allowed[player] == true)
+end
+
+-- Opens the Roblox window. Nothing is granted here: that waits for the receipt.
+local function prompt(player: Player, product: Robux.Product): (boolean, string?)
+	if not allowed[player] then
+		return false, "Robux purchases aren't available for you right now."
+	end
+	if product.id == 0 then
+		return false, "This isn't on sale yet."
+	end
+	if not PlayerData.canSave(player) then
+		return false, "Your bakery can't save right now, so Robux purchases are paused."
+	end
+	local ok, err = pcall(function()
+		MarketplaceService:PromptProductPurchase(player, product.id)
+	end)
+	if not ok then
+		warn("[Purchases] Prompt failed:", err)
+		return false, "The shop didn't open. Try again soon."
+	end
+	return true, nil
+end
+
+function Purchases.buyGlimmer(player: Player, key: any): (boolean, string?)
+	local product = if type(key) == "string" then Robux.ByKey[key] else nil
+	if not product or product.kind ~= "Glimmer" then
+		return false, "Unknown pack"
+	end
+	return prompt(player, product)
+end
+
+-- A receipt only names the product, so remember which level it was for. This is part of
+-- the save: the receipt may arrive on a later visit.
+function Purchases.buyPlan(player: Player, data: Data, upgradeId: any, quote: any): (boolean, string?)
+	if type(upgradeId) ~= "string" or not Upgrades.ById[upgradeId] then
+		return false, "Unknown upgrade"
+	end
+	local level = data.upgrades[upgradeId] or 0
+	if type(quote) ~= "table" or quote.level ~= level then
+		return false, "Check the new upgrade price first."
+	end
+	local product = Robux.forPlan(upgradeId, Upgrades.costFor(upgradeId, level))
+	if not product then
+		return false, "Save up Glimmer for this one."
+	end
+	local before = data.plans[product.key]
+	data.plans[product.key] = { id = upgradeId, level = level }
+	local ok, message = prompt(player, product)
+	if not ok then data.plans[product.key] = before end
+	return ok, message
+end
+
+local function grant(data: Data, product: Robux.Product): string
+	if product.kind == "Plan" then
+		local plan = data.plans[product.key]
+		data.plans[product.key] = nil
+		local upgrade = if plan then Upgrades.ById[plan.id] else nil
+		-- Still the same level that was offered? Then build it.
+		if plan and upgrade and (data.upgrades[plan.id] or 0) == plan.level
+			and Robux.forPlan(plan.id, Upgrades.costFor(plan.id, plan.level)) == product then
+			applyUpgrade(data, plan.id)
+			return ("%s %s is ready. Thank you!"):format(upgrade.icon, upgrade.name)
+		end
+	end
+	data.coins += product.glimmer
+	return ("+%d Glimmer. Thank you!"):format(product.glimmer)
+end
+
+function Purchases.receipt(info: { [string]: any }): Enum.ProductPurchaseDecision
+	local later = Enum.ProductPurchaseDecision.NotProcessedYet
+	local player = Players:GetPlayerByUserId(info.PlayerId)
+	if not player then return later end
+	local product = Robux.byProductId(info.ProductId)
+	if not product then
+		warn("[Purchases] No product in Config/Robux has the ID", info.ProductId)
+		return later
+	end
+	local waited = 0
+	while not PlayerData.get(player) and player.Parent ~= nil and waited < PROFILE_WAIT do
+		waited += task.wait(0.5)
+	end
+	local data = PlayerData.get(player)
+	if not data or not PlayerData.canSave(player) then return later end
+
+	-- No waiting between the check and the grant: the same receipt can be sent twice.
+	if not table.find(data.receipts, info.PurchaseId) then
+		local message = grant(data, product)
+		table.insert(data.receipts, info.PurchaseId)
+		while #data.receipts > RECEIPTS_KEPT do
+			table.remove(data.receipts, 1)
+		end
+		PlayerData.changed(player)
+		tell(player, message)
+	end
+	for try = 1, SAVE_TRIES do
+		if PlayerData.saveNow(player) then
+			return Enum.ProductPurchaseDecision.PurchaseGranted
+		end
+		if try < SAVE_TRIES then task.wait(2 * try) end
+	end
+	return later
+end
+
+-- Start this first: without a receipt handler Roblox marks purchases as delivered.
+function Purchases.start(apply: ApplyUpgrade, notify: (Player, string) -> ())
+	applyUpgrade, tell = apply, notify
+	MarketplaceService.ProcessReceipt = Purchases.receipt
+	Players.PlayerAdded:Connect(checkPolicy)
+	for _, player in Players:GetPlayers() do
+		task.spawn(checkPolicy, player)
+	end
+	Players.PlayerRemoving:Connect(function(player)
+		allowed[player] = nil
+	end)
+end
+
+return Purchases
 ]]></string>
           </Properties>
         </Item>
@@ -11604,6 +11847,81 @@ function BakeryUI.toast(message: string)
 end
 
 return BakeryUI
+]]></string>
+            </Properties>
+          </Item>
+          <Item class="ModuleScript" referent="56">
+            <Properties>
+              <string name="Name">RobuxShop</string>
+              <string name="Source"><![CDATA[--!strict
+-- What this player can be offered for Robux, and the live price of each product.
+
+local MarketplaceService = game:GetService("MarketplaceService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Robux = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"):WaitForChild("Robux"))
+
+local ROBUX_SIGN = utf8.char(0xE002) -- the Robux symbol in Roblox fonts
+
+local RobuxShop = {}
+
+local prices: { [string]: number } = {}
+local asked: { [string]: boolean } = {}
+local onPrice: () -> () = function() end
+
+function RobuxShop.onPrice(callback: () -> ())
+	onPrice = callback
+end
+
+local function onSale(product: Robux.Product): boolean
+	return product.id ~= 0 or RunService:IsStudio()
+end
+
+local function permitted(): boolean
+	return Players.LocalPlayer:GetAttribute(Robux.Attribute) == true
+end
+
+function RobuxShop.packs(): { Robux.Product }
+	local packs = {}
+	if permitted() then
+		for _, product in Robux.List do
+			if product.kind == "Glimmer" and onSale(product) then table.insert(packs, product) end
+		end
+	end
+	return packs
+end
+
+-- The product for the next level of an upgrade, if it can be offered.
+function RobuxShop.plan(upgradeId: string, cost: number): Robux.Product?
+	local product = Robux.forPlan(upgradeId, cost)
+	return if product and permitted() and onSale(product) then product else nil
+end
+
+-- Prices can differ between players, so always ask Roblox for this player's own.
+function RobuxShop.label(product: Robux.Product): string
+	local price = if product.id == 0 then product.robux else prices[product.key]
+	if price then return ("%s %d"):format(ROBUX_SIGN, price) end
+	if not asked[product.key] then
+		asked[product.key] = true
+		task.spawn(function()
+			local ok, info = pcall(function()
+				return MarketplaceService:GetProductInfoAsync(product.id, Enum.InfoType.Product)
+			end)
+			if ok and type(info) == "table" and type(info.PriceInRobux) == "number" then
+				prices[product.key] = info.PriceInRobux
+				onPrice()
+			else
+				task.wait(10)
+				asked[product.key] = nil -- the next redraw asks again
+			end
+		end)
+	end
+	return ROBUX_SIGN .. " Price"
+end
+
+return RobuxShop
 ]]></string>
             </Properties>
           </Item>

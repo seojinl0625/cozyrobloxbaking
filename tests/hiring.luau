@@ -6,6 +6,7 @@ local Upgrades=(function() --[[Upgrades]] end)()
 local Constants=(function() --[[Constants]] end)()
 local Decor=(function() --[[Decor]] end)()
 local Shop=(function() --[[Shop]] end)()
+local Ingredients={ById={}}
 local actions,CURRENCY={},Constants.CurrencyIcon
 --[[BuyUpgrade]]
 --[[HireWorker]]
@@ -135,6 +136,10 @@ function content:FindFirstChild(name)
 	end
 end
 function content:GetDescendants() return {} end
+local robuxOpen=false
+local RobuxConfig=(function() --[[Robux]] end)()
+local RobuxShop={plan=function(id,cost) return if robuxOpen then RobuxConfig.forPlan(id,cost) else nil end,
+	label=function(product) return "R$ "..product.robux end}
 --[[Plans]]
 --[[Staff]]
 --[[MarketAndDesk]]
