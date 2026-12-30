@@ -35,7 +35,7 @@ Nothing is sold until you add product IDs. In the live game, products with an ID
 | PlanLarge | Large Upgrade | Same, up to 2,000 Glimmer | 149 |
 | PlanGrand | Grand Upgrade | Same, up to 6,500 Glimmer | 449 |
 
-Because Glimmer can then be bought, Roblox treats the random Enchanted chance as a [paid random item](https://create.roblox.com/docs/production/monetization/paid-random-items). The odds are shown at the wagon, garden, market, pot, oven and Glimmer Shop. Players Roblox marks as restricted never see the Robux offers. Keep these products out of the Store tab on the experience page, because the game can't hide them there. Answer the paid random items question in the content questionnaire to match.
+Because Glimmer can then be bought, Roblox treats the random Enchanted chance as a [paid random item](https://create.roblox.com/docs/production/monetization/paid-random-items). The odds are shown at the wagon, garden, market, pot, oven and Glimmer Shop. Players Roblox marks as restricted never see the Robux offers. Leave the products **Unlisted** so they are sold only inside the game. Listed products also appear in the Store tab, where the game can’t hide them or know which upgrade was wanted. Answer the paid random items question in the content questionnaire to match.
 
 Purchases need saving to work. For a Studio test, publish first and turn on **Game Settings → Security → Enable Studio Access to API Services**. Studio purchases are free.
 
