@@ -14,6 +14,7 @@ local Constants = require(Shared:WaitForChild("Constants"))
 
 local PlayerData = require(script.Parent.Services.PlayerData)
 local Bakery = require(script.Parent.Services.Bakery)
+local Purchases = require(script.Parent.Services.Purchases)
 local Wishes = require(script.Parent.Services.Wishes)
 local Plots = require(script.Parent.Services.Plots)
 local Customers = require(script.Parent.Services.Customers)
@@ -49,6 +50,11 @@ notify.Name = "Notify" -- server -> client: a short message to show
 notify.Parent = remotes
 
 remotes.Parent = ReplicatedStorage
+
+-- Before the world is built, so no receipt can arrive without a handler.
+Purchases.start(function(player, message)
+	notify:FireClient(player, message)
+end)
 
 -- Little 3D models of every ingredient, for the pictures in the mixing pot's recipe screen.
 IngredientModels.publishPreviews()

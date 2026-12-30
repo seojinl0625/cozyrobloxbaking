@@ -42,7 +42,7 @@ local savedTicket=ticket
 ticket=nil
 local renderers,rows={},{}
 local ReplicatedStorage={FindFirstChild=function() return nil end}
-local expandRow,heading,flipsAt=noop,noop,noop
+local expandRow,heading,flipsAt,note=noop,noop,noop,noop
 local function live(label,fn) label.Text=fn() end
 function Widgets.row(_,order,icon,title,hint,label,enabled,click,accent,side,lesson)
 	local row=target("Row")

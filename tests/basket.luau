@@ -3,6 +3,7 @@ local quiet = true
 local Color3 = {fromRGB=function() return {} end}
 local Constants = {MixSeconds=5}
 local CURRENCY = "glimmer"
+local RobuxShop = {plan=function() return nil end}
 local Recipes = (function() --[[Recipes]] end)()
 local Upgrades = (function() --[[Upgrades]] end)()
 local Ingredients = (function() --[[Ingredients]] end)()

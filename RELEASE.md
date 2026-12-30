@@ -16,10 +16,35 @@ Mix your first loaf, watch it turn golden and fill the glass case for Pip. Grow 
 4. Use Studio's **Publish As** flow for the intended place, checking the owner and destination before overwriting any published version. Review game permissions, supported devices, assets and content disclosures. Only the owner or authorized collaborators should make the release.
 5. Check **Publish settings → Manage Audience**. Verify that public access is enabled for the intended audience. Open the game page as an eligible player without edit rights, join a fresh server and finish the first loaf. Record the public URL and version.
 
+## Turn on Robux purchases
+
+Nothing is sold until you add product IDs. In the live game, products with an ID of 0 stay hidden, so the place can be published first.
+
+1. Publish the experience. Open it in [Creator Dashboard](https://create.roblox.com/dashboard/creations) and go to **Monetization → Developer Products**.
+2. Create the eight products below. The prices are suggestions. Players see and pay the price you set there.
+3. For each one, choose **⋯ → Copy Asset ID** and paste it into `id` in `ReplicatedStorage/Shared/Config/Robux`. Publish again.
+
+| Key in Config/Robux | Name | What it gives | Suggested price |
+| --- | --- | --- | --- |
+| GlimmerPouch | Pouch of Glimmer | 500 Glimmer | 49 |
+| GlimmerJar | Jar of Glimmer | 1,500 Glimmer | 129 |
+| GlimmerBasket | Basket of Glimmer | 4,000 Glimmer | 299 |
+| GlimmerChest | Chest of Glimmer | 12,000 Glimmer | 799 |
+| PlanSmall | Small Upgrade | The next level of an upgrade that costs up to 150 Glimmer | 19 |
+| PlanMedium | Medium Upgrade | Same, up to 600 Glimmer | 59 |
+| PlanLarge | Large Upgrade | Same, up to 2,000 Glimmer | 149 |
+| PlanGrand | Grand Upgrade | Same, up to 6,500 Glimmer | 449 |
+
+Because Glimmer can then be bought, Roblox treats the random Enchanted chance as a [paid random item](https://create.roblox.com/docs/production/monetization/paid-random-items). The odds are shown at the wagon, garden, market, pot, oven and Glimmer Shop. Players Roblox marks as restricted never see the Robux offers. Keep these products out of the Store tab on the experience page, because the game can't hide them there. Answer the paid random items question in the content questionnaire to match.
+
+Purchases need saving to work. For a Studio test, publish first and turn on **Game Settings → Security → Enable Studio Access to API Services**. Studio purchases are free.
+
 ## Playtest acceptance
 
 | Try this | Expected result |
 | --- | --- |
+| With product IDs set, finish the first loaf guide and tap the + beside your Glimmer. Buy a pack, then cancel one. Repeat on a small phone and controller. | Each pack shows the dashboard price. The balance rises once after buying and stays put after canceling. Controller focus starts on Close. |
+| At Cottage Plans, choose See cost on an upgrade you can't afford, then on one you can. Buy the first with Robux and rejoin. | Only the upgrade you can't afford has a Robux button. It goes up one level, spends no Glimmer and is still there after rejoining. |
 | At the worktop, mix while one, three and six trays bake. Turn the phone sideways and tilt the camera down. Switch machines, wait for a tray and collect it. Repeat on a controller. | The visible button stays in place and clear of timers. Crowded cards move apart. With room for only one card, check the ready oven first, then ready batter with a free slot. A full oven keeps its countdown while batter waits. Both cards return when space opens up. Verify a second player’s view is independent. |
 | On a fresh profile, stand at the pot while the oven finishes. Walk to the oven, then to the counter and a glass case. Repeat on a phone and gamepad with competing guest prompts. | The ready message stays visible. Only the marked station’s own visible action bubble gets a key or tap instruction. A guest, another shelf or the lower Sell bubble alone leaves the walking hint in place. Check the hand and compass still work. |
 | Take a gold first loaf to a case. Open View gold and close Sell without placing. Switch between holding the loaf and leaving it in the bag. Repeat on a narrow phone. | The bag shows View gold, then Show 1 on a second line. Holding it switches to Place 1 gold. No placement hint appears for a full shelf or a partly loaded treat. Closing Sell keeps the hand until stocking succeeds. |

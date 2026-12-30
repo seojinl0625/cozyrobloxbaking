@@ -31,6 +31,7 @@ local Workers = require(Config:WaitForChild("Workers"))
 local Constants = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Constants"))
 
 local Widgets = require(script.Parent:WaitForChild("Widgets"))
+local RobuxShop = require(script.Parent:WaitForChild("RobuxShop"))
 local Ornaments = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Ornaments"))
 local TreatBar = require(script.Parent.Parent:WaitForChild("TreatBar"))
 local Tutorial = require(script.Parent.Parent:WaitForChild("Tutorial"))
@@ -39,7 +40,9 @@ local InputHints = require(script.Parent.Parent:WaitForChild("InputHints"))
 
 type Request = (action: string, a: any?, b: any?) -> ()
 
-local PANELS: { { id: string, title: string, icon: string, short: string, station: boolean? } } = {
+local CURRENCY = Constants.CurrencyIcon
+
+local PANELS: { { id: string, title: string, icon: string, short: string, station: boolean?, dock: boolean? } } = {
 	-- Station panels open on arrival or at a prompt, and close when you walk away.
 	-- They aren't in the bottom bar or the sidebar.
 	{ id = "Pantry", title = "Peddler’s Cart", icon = "🧺", short = "Cart", station = true },
@@ -53,9 +56,10 @@ local PANELS: { { id: string, title: string, icon: string, short: string, statio
 	{ id = "Shop", title = "Furniture & Rooms", icon = "🛋️", short = "Furnish" },
 	{ id = "Workers", title = "Shop Helpers", icon = "🍳", short = "Staff" },
 	{ id = "Market", title = "Town Market", icon = "🎪", short = "Market" },
+	-- Opened from the + beside your Glimmer, so the bottom bar still fits small phones.
+	{ id = "Glimmer", title = "Glimmer Shop", icon = CURRENCY, short = "Glimmer", dock = false },
 }
 
-local CURRENCY = Constants.CurrencyIcon
 local CLOSE_ACTION = "CozyCloseMenu"
 local ENCHANTED = Constants.EnchantedIcon
 
@@ -277,6 +281,20 @@ local function planRow(order: number, id: string, icon: string, title: string, s
 		local price = ("%s\n%d %s. "):format(gain, cost, CURRENCY)
 		if coins < cost then
 			sub.Text = price .. ("Save %d more."):format(cost - coins)
+			-- Only offered while the level is out of reach. Roblox asks to confirm.
+			local offer = if level then RobuxShop.plan(id, cost) else nil
+			if not offer then return end
+			sub.Text ..= " Or get it now with Robux."
+			local button: TextButton
+			button = Widgets.rowButton(row, RobuxShop.label(offer), true, function()
+				if not current() or pay ~= button or os.clock() < nextPurchase then return end
+				pausePurchases()
+				request("RobuxUpgrade", id, {level = level, panel = panelId})
+			end)
+			button.Name = "RobuxPlan_" .. id
+			button.Size = UDim2.fromOffset(94, 44)
+			button.BackgroundColor3 = Palette.Leaf
+			pay = button
 			return
 		end
 		sub.Text = price .. ("%d %s left."):format(coins - cost, CURRENCY)
@@ -335,6 +353,9 @@ local function expandRow(order: number, upgradeId: string, subtitle: string)
 		gain = ("Fit %d treats in each case."):format(Upgrades.showcaseSlots(levels) + 2)
 	elseif upgradeId == "GardenBeds" then
 		gain = ("Grow a crop in bed %d."):format(Upgrades.gardenBedCount(levels) + 1)
+	elseif upgradeId == "Enchant" then
+		gain = ("Enchanted chance goes from %d%% to %d%%."):format(math.floor(Upgrades.enchantChance(levels) * 100 + 0.5),
+			math.floor(Upgrades.enchantChance({Enchant = level + 1}) * 100 + 0.5))
 	end
 	planRow(order, upgradeId, upgrade.icon, title, subtitle, gain, cost, level)
 end
@@ -708,6 +729,7 @@ function renderers.Garden()
 		if plant then plant.Name = "GardenSeed_" .. crop.id .. "_" .. tostring(firstFree) .. "_List" end
 		ingredientRowPicture(row, crop.id)
 	end
+	note(order + 1, Upgrades.oddsText(data.upgrades))
 end
 
 -- Time is read from the same deadline as the action buttons. The meter
@@ -2537,6 +2559,7 @@ function renderers.Pot()
 		order += 1
 	end
 	expandRow(order, "PotSize", ("More mixing space: your pot holds %d batch%s"):format(Upgrades.potBatches(data.upgrades), if Upgrades.potBatches(data.upgrades) == 1 then "" else "es"))
+	note(order + 1, Upgrades.oddsText(data.upgrades))
 end
 
 end -- Pot-only helpers
@@ -2748,7 +2771,7 @@ function renderers.Oven()
 	order += 1
 	expandRow(order, "Ovens", ("More oven space: you have %d clay oven%s"):format(ovenCount, if ovenCount == 1 then "" else "s"))
 	order += 1
-	note(order, ("Each bake has a %d%% chance to come out Enchanted %s"):format(math.floor(Upgrades.enchantChance(data.upgrades) * 100 + 0.5), ENCHANTED))
+	note(order, Upgrades.oddsText(data.upgrades))
 end
 
 -- Drafts are local to the Sell panel. Re-rendering after a visitor pays
@@ -3996,6 +4019,7 @@ function renderers.Pantry()
 			end)
 		cartButton(switch, "Cart_Switch")
 	end
+	note(11, Upgrades.oddsText(data.upgrades))
 end
 
 function renderers.Workers()
@@ -4204,6 +4228,32 @@ function renderers.Market()
 			order += 1
 		end
 	end
+	note(order, Upgrades.oddsText(data.upgrades))
+end
+
+-- Glimmer packs for Robux. Everything they buy can also be earned by baking.
+function renderers.Glimmer()
+	local data = state.data
+	local packs = RobuxShop.packs()
+	heading(0, ("You have %d %s"):format(data.coins, CURRENCY))
+	if #packs == 0 then
+		note(1, "Glimmer packs aren't available right now. Bake and sell treats to earn more!")
+		return
+	end
+	note(1, "You can earn Glimmer by baking too. Packs are just quicker.")
+	for i, pack in packs do
+		local row: Frame
+		row = Widgets.row(content, i + 1, pack.icon, pack.name, ("+%d Glimmer"):format(pack.glimmer),
+			RobuxShop.label(pack), true, function()
+				if row.Parent ~= content or currentPanel ~= "Glimmer" or os.clock() < nextPurchase then return end
+				pausePurchases()
+				request("RobuxGlimmer", pack.key)
+			end, Palette.Gilt)
+		local buy = row:FindFirstChildWhichIsA("TextButton", true)
+		if buy then buy.Name = "RobuxPack_" .. pack.key end
+	end
+	note(#packs + 2, "Saving for an upgrade? At Cottage Plans, See cost can show a Robux price for the next level.")
+	note(#packs + 3, Upgrades.oddsText(data.upgrades))
 end
 
 local tabButtons: { [string]: TextButton } = {}
@@ -4225,6 +4275,7 @@ local SUBTITLES = {
 	Upgrades = "Make the cottage cosier and quicker",
 	Shop = "See cost is free. Buy adds it to your cottage.",
 	Market = "Find shows the way. See cost is free. Only Buy spends Glimmer.",
+	Glimmer = "Optional packs for Robux",
 	Workers = "Hire woodland helpers in aprons, each with their own skill",
 }
 
@@ -4323,7 +4374,7 @@ local function render()
 		local teamTarget: string? = nil
 		if selected and selected:IsDescendantOf(content) then
 			local name = selected.Name
-			local planId = name:match("^PlanPay_(.+)$") or name:match("^Plan_(.+)$")
+			local planId = name:match("^PlanPay_(.+)$") or name:match("^RobuxPlan_(.+)$") or name:match("^Plan_(.+)$")
 			if planId then
 				teamTarget = "Plan_" .. planId
 			elseif (currentPanel == "Workers" or currentPanel == "Upgrades")
@@ -5194,6 +5245,19 @@ local function bindWishDock(button: TextButton, icon: TextLabel, caption: TextLa
 	end)
 end
 
+-- The + on the Glimmer counter and its tab in the menu. Both stay away until the first
+-- loaf lesson is over, and for players who can't be offered Robux purchases.
+function BakeryUI.refreshGlimmerShop()
+	local open = state ~= nil and state.data.tutorialDone and #RobuxShop.packs() > 0
+	local tab = tabButtons.Glimmer
+	if tab then tab.Visible = open end
+	local plus = (coinsLabel.Parent :: Instance):FindFirstChild("GetGlimmer") :: TextButton?
+	if plus and plus.Visible ~= open then
+		plus.Visible = open
+		coinsLabel.Size = if open then UDim2.new(1, -28, 1, 0) else UDim2.fromScale(1, 1)
+	end
+end
+
 local function buildHud()
 	hud = Instance.new("Frame")
 	hud.Name = "Hud"
@@ -5280,6 +5344,25 @@ local function buildHud()
 	clockLabel.TextSize = 13
 	buildTravel(hud)
 
+	-- The whole counter is the button. The + only marks it.
+	local plus = Instance.new("TextButton")
+	plus.Name = "GetGlimmer"
+	plus.BackgroundTransparency = 1
+	plus.Text = ""
+	plus.Size = UDim2.fromScale(1, 1)
+	plus.ZIndex = 2
+	plus.Visible = false
+	local mark = Widgets.label(plus, "+", 18, {
+		Name = "Mark", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -4, 0.5, 0),
+		Size = UDim2.fromOffset(24, 24), BackgroundTransparency = 0, BackgroundColor3 = Palette.Leaf,
+		TextColor3 = Palette.Butter, Font = Widgets.HeadingFont, TextXAlignment = Enum.TextXAlignment.Center,
+	})
+	Widgets.corner(mark, 12)
+	plus.Activated:Connect(function()
+		if currentPanel == "Glimmer" then BakeryUI.close() else BakeryUI.open("Glimmer") end
+	end)
+	plus.Parent = coinsLabel.Parent
+
 	-- The dock: one button per menu along the bottom; the open one lights up.
 	local bar = Instance.new("Frame")
 	bar.Name = "Shortcuts"
@@ -5288,7 +5371,7 @@ local function buildHud()
 	bar.Position = UDim2.new(0.5, 0, 1, -8) -- right at the bottom (held treats get their own row above, see TreatBar)
 	local barCount = 0
 	for _, info in PANELS do
-		if not info.station then
+		if not info.station and info.dock ~= false then
 			barCount += 1
 		end
 	end
@@ -5302,7 +5385,7 @@ local function buildHud()
 	layout.Parent = bar
 
 	for i, info in PANELS do
-		if info.station then
+		if info.station or info.dock == false then
 			continue
 		end
 		local b = Instance.new("TextButton")
@@ -6354,6 +6437,9 @@ function BakeryUI.init(sendRequest: Request)
 	buildCompass()
 	-- Tabs that say "press E" switch to "press X" or "tap its bubble" with the input.
 	InputHints.changed:Connect(render)
+	RobuxShop.onPrice(function()
+		if currentPanel then render() end
+	end)
 	UserInputService.WindowFocusReleased:Connect(KitchenCard.resetHolds)
 	UserInputService.GamepadDisconnected:Connect(KitchenCard.resetHolds)
 
@@ -6362,6 +6448,7 @@ function BakeryUI.init(sendRequest: Request)
 		while true do
 			task.wait(0.5)
 			refreshKitchen()
+			BakeryUI.refreshGlimmerShop()
 			if returnGuide then refreshReturnGuide() end
 			if currentPanel and state then
 				refreshGuideHeader()
@@ -6721,6 +6808,11 @@ function BakeryUI.open(panelId: string, caseIndex: number?)
 		if panelId == "Oven" then
 			-- An empty oven must not put the first A press on an upgrade.
 			GuiService.SelectedObject = kitchenFocus(ovenLead or "KitchenPot")
+			return
+		end
+		-- Never start on a button that costs Robux.
+		if panelId == "Glimmer" then
+			GuiService.SelectedObject = closeButton
 			return
 		end
 		local first: GuiObject = closeButton

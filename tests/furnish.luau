@@ -139,3 +139,37 @@ for _,row in rows do
 	end
 end
 assert(#d.decor==0 and requests==before+2)
+
+-- Robux is offered only when a level is out of reach, and never spends Glimmer.
+do
+	local asked={}
+	local normal=request
+	request=function(action,id,quote)
+		if action=="RobuxUpgrade" then table.insert(asked,{id,quote}) else normal(action,id,quote) end
+	end
+	local function plans(coins)
+		home(coins)
+		state.data.stats.baked=20
+		now+=1
+		BakeryUI.open("Upgrades")
+		now+=1
+		for _,row in rows do
+			if row.main and row.main.Name=="Plan_Ovens" then row.main.click() return row end
+		end
+		error("no oven plan")
+	end
+	assert(not plans(79).pay) -- purchases turned off for this player
+	robuxOpen=true
+	local rich=plans(80)
+	assert(rich.pay.Text=="Buy 80" and rich.pay.Name=="PlanPay_Ovens")
+	local short=plans(79)
+	assert(short.pay.Name=="RobuxPlan_Ovens" and short.pay.Text=="R$ 19" and short.sub.Text:find("Save 1 more"))
+	short.pay.click()
+	assert(#asked==0) -- still under the first tap
+	now+=1
+	short.pay.click()
+	short.pay.click()
+	assert(#asked==1 and asked[1][1]=="Ovens" and asked[1][2].level==0 and asked[1][2].panel=="Upgrades")
+	assert(state.data.coins==79 and not state.data.upgrades.Ovens)
+	robuxOpen,request=false,normal
+end

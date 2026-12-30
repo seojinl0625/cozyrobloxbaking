@@ -85,6 +85,7 @@ Widgets.rowButton=function(row,text,enabled,callback,...)
 end
 local renderers={}
 local function heading() end
+local function note(_,text) assert(text:find("Enchanted",1,true) and text:find("regular",1,true)) end
 --[[GardenMenu]]
 uiTime+=2
 renderers.Garden()

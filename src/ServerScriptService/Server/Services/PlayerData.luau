@@ -67,6 +67,8 @@ export type Data = {
 	garden: { [string]: Plot }, -- keyed by bed number as a string
 	wishes: { Wish },
 	stats: { baked: number, sold: number, earned: number, wishes: number, enchanted: number },
+	receipts: { string }, -- Robux purchases already handed over, newest last (Services/Purchases)
+	plans: { [string]: { id: string, level: number } }, -- the upgrade level each open Robux offer is for
 }
 
 local PlayerData = {}
@@ -110,6 +112,8 @@ local function defaultData(): Data
 		garden = {},
 		wishes = {},
 		stats = { baked = 0, sold = 0, earned = 0, wishes = 0, enchanted = 0 },
+		receipts = {},
+		plans = {},
 	}
 end
 
@@ -171,10 +175,10 @@ local function load(player: Player)
 	PlayerData.changed(player)
 end
 
-local function save(player: Player)
+local function save(player: Player): boolean
 	local data = profiles[player]
 	if not data or not store or not writable[player] then
-		return
+		return false
 	end
 	local ok, err = pcall(function()
 		(store :: DataStore):SetAsync(keyFor(player), data)
@@ -182,10 +186,16 @@ local function save(player: Player)
 	if not ok then
 		warn("[PlayerData] Save failed for", player.Name, err)
 	end
+	return ok
 end
 
 function PlayerData.canSave(player: Player): boolean
 	return writable[player] == true
+end
+
+-- Saves right away. True only once the bakery is safely stored.
+function PlayerData.saveNow(player: Player): boolean
+	return save(player)
 end
 
 function PlayerData.get(player: Player): Data?

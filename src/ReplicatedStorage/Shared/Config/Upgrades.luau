@@ -181,6 +181,27 @@ function Upgrades.enchantChance(levels: { [string]: number }): number
 	return Upgrades.BaseEnchantChance + Upgrades.EnchantChancePerLevel * (levels.Enchant or 0)
 end
 
+-- Builds the next level. Call it only once the level is paid for, in Glimmer or Robux.
+-- Before a speed change, freeze the best estimate for older plantings. Never move readyAt.
+function Upgrades.raise(data: any, upgradeId: string, crops: { [string]: any })
+	if upgradeId == "GrowSpeed" and data.garden then
+		for _, plant in data.garden do
+			local crop = crops[plant.cropId]
+			if crop and crop.growSeconds then
+				plant.duration = Upgrades.growSeconds(crop.growSeconds, data.upgrades, plant.duration)
+			end
+		end
+	end
+	data.upgrades[upgradeId] = (data.upgrades[upgradeId] or 0) + 1
+end
+
+-- Every outcome of a bake, in numbers. Roblox asks for this wherever currency that can
+-- be bought with Robux is spent on something with a random result.
+function Upgrades.oddsText(levels: { [string]: number }): string
+	local lucky = math.floor(Upgrades.enchantChance(levels) * 100 + 0.5)
+	return ("Every bake: %d%% Enchanted (sells for %dx), %d%% regular."):format(lucky, Upgrades.EnchantedMultiplier, 100 - lucky)
+end
+
 function Upgrades.sellPrice(basePrice: number, levels: { [string]: number }, enchanted: boolean?): number
 	local multiplier = (1 + 0.10 * (levels.Display or 0)) * (1 + 0.05 * (levels.Decor or 0))
 	if enchanted then

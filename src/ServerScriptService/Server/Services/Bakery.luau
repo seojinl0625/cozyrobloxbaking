@@ -19,6 +19,7 @@ local Market = require(Config:WaitForChild("Market"))
 local Constants = require(Shared:WaitForChild("Constants"))
 
 local PlayerData = require(script.Parent:WaitForChild("PlayerData"))
+local Purchases = require(script.Parent:WaitForChild("Purchases"))
 local Wishes = require(script.Parent:WaitForChild("Wishes"))
 
 type Data = PlayerData.Data
@@ -755,18 +756,8 @@ function actions.BuyUpgrade(_player, data, upgradeId, quote)
 	if data.coins < cost then
 		return false, "Not enough " .. CURRENCY
 	end
-	-- Before a speed change, freeze the best estimate for older plantings.
-	-- Do this only after the price and balance checks. Never move readyAt.
-	if upgradeId == "GrowSpeed" and data.garden then
-		for _, plant in data.garden do
-			local crop = Ingredients.ById[plant.cropId]
-			if crop and crop.growSeconds then
-				plant.duration = Upgrades.growSeconds(crop.growSeconds, data.upgrades, plant.duration)
-			end
-		end
-	end
 	data.coins -= cost
-	data.upgrades[upgradeId] = level + 1
+	Upgrades.raise(data, upgradeId, Ingredients.ById)
 	if upgradeId == "HireTeam" then
 		return true, "Hiring unlocked! Open Staff to pick a helper."
 	elseif upgradeId == "GardenBeds" then
@@ -794,6 +785,15 @@ function actions.BuyItem(_player, data, itemId, quote)
 	data.owned[item.id] = true
 	if item.id == "SleepyCat" then return true, "🐈 Your cat is sleeping by the fire!" end
 	return true, ("%s %s is yours!"):format(item.icon, item.name)
+end
+
+-- Robux offers. These only open Roblox's purchase window (see Services/Purchases).
+function actions.RobuxGlimmer(player, _data, key)
+	return Purchases.buyGlimmer(player, key)
+end
+
+function actions.RobuxUpgrade(player, data, upgradeId, quote)
+	return Purchases.buyPlan(player, data, upgradeId, quote)
 end
 
 -- Glass showcases ----------------------------------------------------------------------
@@ -1351,7 +1351,7 @@ function Bakery.handle(player: Player, action: any, a: any, b: any, holder: Base
 	elseif action == "BuyItem" or action == "ToggleDecor" then
 		-- Both doors disappear once bought. The desk always stays available.
 		if not Plots.nearStation(player, DESK.kinds, DESK.range, holder) then station = ROOM_DOOR end
-	elseif action == "BuyUpgrade" then
+	elseif action == "BuyUpgrade" or action == "RobuxUpgrade" then
 		-- The panel can only narrow the server's check to a matching machine.
 		local panel = if type(b) == "table" then b.panel else nil
 		station = DESK
