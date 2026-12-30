@@ -1,10 +1,10 @@
-# Cozy Bakery launch checklist
+# The Fairy Ring Bakery launch checklist
 
 The upload file is `CozyBakery.rbxlx`. Use the ZIP for source and the Git bundle for history. The Roblox place includes the scripts it needs. Keep the developer files out of the Roblox upload.
 
 ## Proposed store listing
 
-**Cozy Bakery**
+**The Fairy Ring Bakery**
 
 Mix your first loaf, watch it turn golden and fill the glass case for Pip. Grow berries, brush bread and stamp paw prints on cookies. Help neighbors with their wishes, save up Glimmer and hire woodland helpers at level 11.
 

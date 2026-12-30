@@ -1,4 +1,4 @@
-# Cozy Bakery
+# The Fairy Ring Bakery
 
 See the [launch checklist and proposed listing](RELEASE.md). Open CozyBakery.rbxlx in Roblox Studio. Use Play with a fresh test profile. Existing players retain their saves. Set Max Players to 6 to match the six cottage plots. Extra players would arrive without workstations. Check audience eligibility separately in Creator Hub before announcing availability.
 
