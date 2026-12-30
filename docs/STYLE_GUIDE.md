@@ -12,7 +12,7 @@ and lantern-gold light, and pink gingham. When in doubt, match those images.
 
 ## 1. Colour palette
 
-All colours live in `src/shared/Config/Palette.luau`. Use the names, not raw RGB.
+All colours live in `src/ReplicatedStorage/Shared/Config/Palette.luau`. Use the names, not raw RGB.
 
 **Cottage (from the moodboard)**
 
@@ -117,7 +117,7 @@ magical they feel.
 - **Panel header:** a Maroon band with a gold crescent moon and two sparkles, the title in
   bold **Merriweather** (`Ornaments.LetterFace`) in SignCream with a MaroonDark outline, and a
   strip of pink gingham underneath.
-- **Ornaments:** `src/shared/Ornaments.luau` draws the crescent, sparkles, leaf sprigs, heart
+- **Ornaments:** `src/ReplicatedStorage/Shared/Ornaments.luau` draws the crescent, sparkles, leaf sprigs, heart
   and gingham with plain Frames (fonts don't have ☾ or ✦), for UI and SurfaceGui signs alike.
 - **World signs:** `Build.storySign(board, faces, text)` turns any board into a store-art sign:
   maroon with a gold rim, puffy scallops along the top and bottom, and a face from
